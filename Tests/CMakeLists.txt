@@ -26,6 +26,7 @@ target_sources(OpenGuitarMultiFx_Tests PRIVATE
   BypassPedalXmlTests.cpp
   MasterEqTests.cpp
   OutputLevelTests.cpp
+  LoudnessCompensationTests.cpp
   AmpSmoothTests.cpp
   SnapshotPresetXmlTests.cpp
   ThemeTests.cpp

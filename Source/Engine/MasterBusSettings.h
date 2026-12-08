@@ -40,6 +40,7 @@ struct State
     std::vector<MasterEqBand> bands;
     bool limiter = true; // output peak limiter (OutputLimiter.h)
     float makeupDb = kDefaultMakeupDb;
+    float lowVolumeDb = 0.0f; // low-volume loudness compensation amount, 0..30, 0 = off
 };
 
 inline juce::File settingsFile()
@@ -76,6 +77,7 @@ inline State loadState (const juce::File& file)
     state.makeupDb = xml->hasAttribute ("makeupDb")
                          ? juce::jlimit (-24.0f, 24.0f, (float) xml->getDoubleAttribute ("makeupDb", 0.0))
                          : kDefaultMakeupDb;
+    state.lowVolumeDb = juce::jlimit (0.0f, 30.0f, (float) xml->getDoubleAttribute ("lowVolumeDb", 0.0));
 
     for (auto* bandXml : xml->getChildIterator())
     {
@@ -103,6 +105,7 @@ inline void saveState (const State& state, const juce::File& file)
     xml.setAttribute ("gainDb", juce::String (state.gainDb, 2));
     xml.setAttribute ("limiter", state.limiter);
     xml.setAttribute ("makeupDb", juce::String (state.makeupDb, 2));
+    xml.setAttribute ("lowVolumeDb", juce::String (state.lowVolumeDb, 2));
 
     for (const auto& band : state.bands)
     {

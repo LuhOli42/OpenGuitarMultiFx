@@ -50,6 +50,8 @@ public:
     /** The output limiter toggle (OutputLimiter.h): MainComponent applies it to the engine and saves it. */
     std::function<void (bool)> onLimiterToggled;
     void setLimiterEnabled (bool enabled);
+    std::function<void (float)> onLowVolumeChanged;
+    void setLowVolumeDb (float db);
     std::function<void (const std::vector<MasterEqBand>&)> onBandsChanged;
     /** The running sample rate for response-curve maths (0 -> 48 kHz assumed). */
     std::function<double()> getSampleRate;
@@ -97,6 +99,9 @@ private:
     overlaychrome::CloseButton closeButton;
     overlaychrome::ActionButton limiterButton;
     juce::TextButton clearButton { "Clear" };
+    juce::Label lowVolumeLabel;
+    juce::Slider lowVolumeSlider;
+    juce::Label lowVolumeValueLabel;
 
     // "+ band" row, one per type, in typeForIndex() order.
     std::array<juce::TextButton, 6> addButtons { juce::TextButton { "+" }, juce::TextButton { "+" }, juce::TextButton { "+" },
