@@ -77,7 +77,8 @@ if command -v ccache >/dev/null 2>&1; then
   export CMAKE_CXX_COMPILER_LAUNCHER=ccache
 fi
 
-cmake_args=(-DCMAKE_BUILD_TYPE=Release -DOGMFX_NATIVE_TUNING=OFF)
+# The device build: the plugin has its own workflow (plugins.yml).
+cmake_args=(-DCMAKE_BUILD_TYPE=Release -DOGMFX_NATIVE_TUNING=OFF -DOGMFX_BUILD_PLUGIN=OFF)
 if [ "$arch" = "aarch64" ]; then
   cmake_args+=(-DCMAKE_TOOLCHAIN_FILE=/src/cmake/toolchains/aarch64-linux-gnu.cmake)
   cmake_args+=(-DOGMFX_TARGET_CPU=cortex-a76)

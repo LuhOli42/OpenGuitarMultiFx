@@ -152,6 +152,27 @@ public:
 
     juce::AudioDeviceManager& getDeviceManager() noexcept { return deviceManager; }
 
+    // -- Hosted mode (the VST3/AU plugin) --------------------------------
+    // The DAW owns the audio device: start() opens nothing (it only runs the reclaimer sweep timer), the plugin's
+    // AudioProcessor drives hostPrepare/hostProcess/hostRelease instead of a juce::AudioIODevice, and the
+    // device-only controls (sample rate, buffer size, retry) report that the host sets them. Everything after the
+    // device boundary -- graph swap fade, spillover, master EQ/gain, limiter -- is the same code either way.
+
+    /** Control thread, before start(). */
+    void setHosted (bool shouldBeHosted) noexcept { hosted = shouldBeHosted; }
+    bool isHosted() const noexcept { return hosted; }
+
+    /** Whether there is audio to process: an open device, or always when hosted (the DAW starts and stops us). */
+    bool isAudioAvailable() const;
+
+    /** Hosted mode: what prepareToPlay / releaseResources map to. Not concurrent with hostProcess(). */
+    void hostPrepare (double newSampleRate, int maxBlockSize, int numInputs, int numOutputs);
+    void hostRelease();
+
+    /** Hosted mode, audio thread: one block. The input pointers must NOT alias the outputs (the engine writes the
+        input into every output before reading the per-row physical inputs) -- copy the host's in-place buffer first. */
+    void hostProcess (const float* const* inputs, int numInputs, float* const* outputs, int numOutputs, int numSamples);
+
     /** Sample rates the OPEN device supports (empty when no device is open) and the one it is running at (0 when stopped). Control thread. */
     juce::Array<double> getAvailableSampleRates() const;
     double getCurrentSampleRate() const noexcept { return sampleRate.load (std::memory_order_relaxed); }
@@ -214,6 +235,8 @@ private:
                                             float* const* outputChannelData, int numOutputChannels,
                                             int numSamples, const juce::AudioIODeviceCallbackContext& context) override;
     void audioDeviceAboutToStart (juce::AudioIODevice* device) override;
+    /** What audioDeviceAboutToStart and hostPrepare share: (re)arm everything for a stream. Control thread. */
+    void prepareStream (double rate, int bufferSize, int numInputs, int numOutputs);
     void audioDeviceStopped() override;
 
     void timerCallback() override;
@@ -238,6 +261,8 @@ private:
     void detectCallbackRealtime() noexcept;
 
     juce::AudioDeviceManager deviceManager;
+    bool hosted = false;
+    int hostInputs = 0, hostOutputs = 0;   // hosted mode: the bus sizes of the last hostPrepare()
     DeferredReclaimer<SignalGraph> graphSlot;
     Spillover spillover;
     MasterEq masterEq;

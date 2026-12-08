@@ -154,9 +154,17 @@ jobs:
           path: dist/${{ matrix.arch }}/
           retention-days: 7
 
+  # VST3 / AU zips (plugins.yml). Attached when they build; a plugin failure never holds back the boards' update.
+  plugins:
+    needs: tag
+    if: ${{ !cancelled() && (needs.tag.result == 'success' || needs.tag.result == 'skipped') }}
+    uses: ./.github/workflows/plugins.yml
+    with:
+      ref: ${{ needs.tag.outputs.tag || github.ref }}
+
   publish:
     name: GitHub Release
-    needs: [tag, package]
+    needs: [tag, package, plugins]
     if: ${{ !cancelled() && needs.package.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
@@ -165,6 +173,14 @@ jobs:
         with:
           pattern: package-*
           path: assets
+
+      - name: Collect plugin zips
+        if: ${{ needs.plugins.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: plugin-*
+          path: plugin-assets
+          merge-multiple: true
 
       - name: Publish release
         env:
@@ -181,6 +197,7 @@ jobs:
              assets/package-aarch64/latest.json out/
           cp assets/package-x86_64/*.tar.gz assets/package-x86_64/*.sha256 out/
           ( cd out && sha256sum -c ./*.sha256 )
+          if compgen -G "plugin-assets/*.zip" > /dev/null; then cp plugin-assets/*.zip out/; fi
           prerelease=""
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || prerelease="--prerelease"
           gh release create "$TAG" out/* \

@@ -113,3 +113,13 @@ Post-graph, pre-OUT-meter: input gain -> SignalGraph (its parallel spill already
 
 ## Buffer size and interface name (2026-10-26)
 `start()` also opens the device with the saved buffer (`buffer_size.txt`) or **128 samples** by default; `setBufferSize()` restarts it the same way `setSampleRate()` does. Reported as a "mushy attack": JUCE's default on PipeWire's ALSA passthrough was 512+ and PipeWire's `min-quantum` was pinned at 512 (`~/.config/pipewire/pipewire.conf.d/30-ur44-latency.conf`, now 64), ~25 ms round trip. `describeInterface()` asks PipeWire (`wpctl inspect @DEFAULT_AUDIO_SOURCE@/SINK@`) for the real interface names, since through the passthrough JUCE only sees "PipeWire Media Server"; it runs a child process, so control thread only.
+
+## Hosted mode -- the VST3/AU plugin (2026-12-08)
+
+`AudioEngine::setHosted(true)` (before `start()`) is the plugin build (`Source/Plugin/`): `start()` opens no device and
+only runs the reclaimer sweep timer; the plugin's `prepareToPlay`/`processBlock`/`releaseResources` call
+`hostPrepare`/`hostProcess`/`hostRelease`. `audioDeviceAboutToStart` and `hostPrepare` share `prepareStream()`, and
+`hostProcess` IS `audioDeviceIOCallbackWithContext` -- never fork the block path for the plugin. `hostProcess` needs input
+pointers that do not alias the outputs (the engine writes the selected input into every output first), so the plugin
+copies the host's in-place buffer. Device-only calls answer for the host: `setSampleRate`/`setBufferSize` return an
+error string, the channel lists come from the bus sizes, `isAudioAvailable()` is always true (no NO AUDIO DEVICE state).

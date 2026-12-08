@@ -2,6 +2,7 @@
 
 #include "../EffectRegistry.h"
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -24,10 +25,16 @@ public:
         return probe.get(); // std::map nodes never move: the pointer stays valid while other keys are added
     }
 
-    void warm (const EffectRegistry& registry)
+    /** Builds every probe, stopping between two effects once `keepGoing` turns false (the owner is going away: a
+        plugin instance can be destroyed seconds after it was created -- a DAW's plugin scan does exactly that). */
+    void warm (const EffectRegistry& registry, const std::atomic<bool>& keepGoing)
     {
         for (auto& key : registry.getRegisteredNames())
+        {
+            if (! keepGoing.load())
+                return;
             get (registry, key);
+        }
     }
 
 private:
