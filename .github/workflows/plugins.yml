@@ -103,7 +103,13 @@ jobs:
       - name: Build
         env:
           CCACHE_DIR: ${{ github.workspace }}/.ccache
-        run: cmake --build build-plugin --config Release --parallel ${{ env.BUILD_JOBS }} --target OpenGuitarMultiFxPlugin_All OpenGuitarMultiFx_PluginHostSmoke
+        shell: bash
+        run: |
+          # Ninja: keep going after an error, so one run lists every file that does not compile on this OS.
+          keep_going=()
+          [ "${{ matrix.os }}" = windows ] || keep_going=(-- -k 0)
+          cmake --build build-plugin --config Release --parallel ${{ env.BUILD_JOBS }} \
+            --target OpenGuitarMultiFxPlugin_All OpenGuitarMultiFx_PluginHostSmoke "${keep_going[@]}"
 
       # Our own minimal host (Tests/PluginHostSmoke.cpp): scan-style create/destroy, audio at three rates, state
       # round-trip, editor open/close twice. Own HOME so nothing is read from or written to a real user folder.
@@ -111,7 +117,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          host=$(find build-plugin/OpenGuitarMultiFx_PluginHostSmoke_artefacts -type f \( -name 'OpenGuitarMultiFx PluginHostSmoke' -o -name 'OpenGuitarMultiFx PluginHostSmoke.exe' -o -name 'OpenGuitarMultiFx_PluginHostSmoke' \) | head -1)
+          host=$(find build-plugin/OpenGuitarMultiFx_PluginHostSmoke_artefacts -type f \( -name '*PluginHostSmoke' -o -name '*PluginHostSmoke.exe' \) | head -1)
+          echo "host: $host"
+          [ -n "$host" ] || { find build-plugin/OpenGuitarMultiFx_PluginHostSmoke_artefacts; exit 1; }
           vst3="$PWD/build-plugin/OpenGuitarMultiFxPlugin_artefacts/Release/VST3/OpenGuitarMultiFx.vst3"
           mkdir -p "$RUNNER_TEMP/home"
           if [ "${{ matrix.os }}" = linux ]; then
