@@ -235,6 +235,62 @@ public:
             expectLessThan (notchDepthDb, 6.0);
         }
 
+        beginTest ("dry + wet at the default Mix does not comb against the dry (direct tap aligned with the dry)");
+        {
+            // The dry input IS the direct sound. If the wet's direct tap were delayed (absolute path delay) or
+            // phase-smeared by the diffusers, Mix would sum two copies of the guitar a few ms apart: a comb with
+            // notches every ~220 Hz. Only the reflections may ripple the response, by a couple of dB at most.
+            constexpr double sr = 48000.0;
+            constexpr int N = 8192;
+            AmpInTheRoomProcessor fx;
+            fx.prepare (sr, 256, 2);
+
+            std::vector<float> left ((size_t) N, 0.0f);
+            juce::AudioBuffer<float> block (2, 256);
+            int done = 0;
+            while (done < N)
+            {
+                block.clear();
+                if (done == 0)
+                {
+                    block.setSample (0, 0, 1.0f);
+                    block.setSample (1, 0, 1.0f);
+                }
+                fx.process (block);
+                const int toCopy = juce::jmin (256, N - done);
+                for (int i = 0; i < toCopy; ++i)
+                    left[(size_t) (done + i)] = block.getSample (0, i);
+                done += toCopy;
+            }
+
+            std::vector<float> spectrum (2 * N, 0.0f);
+            std::copy (left.begin(), left.end(), spectrum.begin());
+            juce::dsp::FFT fft (13);
+            fft.performRealOnlyForwardTransform (spectrum.data(), true);
+
+            const int binLow = juce::jmax (1, (int) (100.0 * N / sr));
+            const int binHigh = juce::jmin (N / 2 - 1, (int) (5000.0 * N / sr));
+            std::vector<double> magnitudes;
+            double minMag = 1.0e30;
+            for (int k = binLow; k <= binHigh; ++k)
+            {
+                const double re = spectrum[(size_t) (2 * k)];
+                const double im = spectrum[(size_t) (2 * k + 1)];
+                const double mag = std::sqrt (re * re + im * im);
+                minMag = juce::jmin (minMag, mag);
+                magnitudes.push_back (mag);
+            }
+            std::sort (magnitudes.begin(), magnitudes.end());
+            const double medianMag = magnitudes[magnitudes.size() / 2];
+            const double notchDb = 20.0 * std::log10 (juce::jmax (minMag, 1.0e-30) / juce::jmax (medianMag, 1.0e-30));
+            logMessage ("Amp in the Room dry+wet (default Mix) deepest dip vs median 100 Hz..5 kHz: "
+                        + juce::String (notchDb, 2) + " dB");
+            expectGreaterThan (notchDb, -3.0);
+
+            // The direct tap carries no delay at all.
+            expectWithinAbsoluteError (fx.getTapDelayTimesMs()[0], 0.0f, 1.0e-6f);
+        }
+
         beginTest ("reflection times in ms are independent of sample rate");
         {
             std::array<float, AmpInTheRoomProcessor::numTaps> reference {};

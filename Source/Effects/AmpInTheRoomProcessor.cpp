@@ -128,7 +128,6 @@ void AmpInTheRoomProcessor::updateGeometry (float roomNorm, float distanceM)
     // relative to that direct path and loses a little broadband energy to
     // its wall. The lowpass applies the frequency-dependent part per tap.
     const float directPath = std::sqrt (distanceSquared (0.0f, distanceM, dz));
-    const float directDelayMs = directPath / speedOfSoundMps * 1000.0f;
 
     const float floorPath = std::sqrt (distanceSquared (0.0f, distanceM, listenerZ + sourceZ));
     const float ceilingPath = std::sqrt (distanceSquared (0.0f, distanceM, 2.0f * roomHeight - sourceZ - listenerZ));
@@ -142,9 +141,13 @@ void AmpInTheRoomProcessor::updateGeometry (float roomNorm, float distanceM)
     const float leftWallGain = directPath / leftWallPath * wallAbsorption[3];
     const float rightWallGain = directPath / rightWallPath * wallAbsorption[4];
 
+    // Delays are RELATIVE to the direct path: the dry input already IS the direct sound (a close-mic'd cab), so the
+    // wet's direct tap must line up with it sample for sample. An absolute delay (directPath / c, ~4.5 ms at 1.5 m)
+    // put a delayed copy of the dry under the Mix crossfade -- a comb with notches every ~220 Hz, i.e. exactly the
+    // boxy colouration this block exists to remove.
     auto makeTap = [&] (float pathM, float gain, int lowpassIndex)
     {
-        const float delayMs = pathM / speedOfSoundMps * 1000.0f;
+        const float delayMs = juce::jmax (0.0f, pathM - directPath) / speedOfSoundMps * 1000.0f;
         return Tap { delayMs, delayMs * 0.001f * (float) currentSampleRate, gain, lowpassIndex };
     };
 
@@ -240,9 +243,11 @@ void AmpInTheRoomProcessor::process (juce::AudioBuffer<float>& buffer)
         delayData0[writePos] = mono;
         delayData1[writePos] = mono;
 
+        // Only the reflections are diffused: smearing the direct tap's phase through the allpasses would make it
+        // comb against the (undelayed) dry under the Mix crossfade, the same failure as an absolute direct delay.
         float wetL = 0.0f;
         float wetR = 0.0f;
-        for (int t = 0; t < numTaps; ++t)
+        for (int t = 1; t < numTaps; ++t)
         {
             wetL += readTap (0, t, blend);
             wetR += readTap (1, t, blend);
@@ -253,6 +258,9 @@ void AmpInTheRoomProcessor::process (juce::AudioBuffer<float>& buffer)
             wetL = diffusers[0][(size_t) d].process (wetL);
             wetR = diffusers[1][(size_t) d].process (wetR);
         }
+
+        wetL += readTap (0, 0, blend);
+        wetR += readTap (1, 0, blend);
 
         const float width = smoothedWidth.getNextValue();
         const float wetMid = 0.5f * (wetL + wetR);
