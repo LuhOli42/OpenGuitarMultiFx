@@ -41,7 +41,7 @@ jobs:
           - os: linux
             runner: ubuntu-22.04
           - os: macos
-            runner: macos-14
+            runner: macos-latest
           - os: windows
             runner: windows-2022
     env:
