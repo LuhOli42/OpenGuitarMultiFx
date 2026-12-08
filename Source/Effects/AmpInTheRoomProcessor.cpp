@@ -63,7 +63,7 @@ void AmpInTheRoomProcessor::prepare (double sampleRate, int, int)
         for (int d = 0; d < numDiffusers; ++d)
         {
             diffusers[(size_t) ch][(size_t) d].prepare (sampleRate, diffuserDelayMs[d]);
-            diffusers[(size_t) ch][(size_t) d].feedback = 0.5f;
+            diffusers[(size_t) ch][(size_t) d].g = 0.5f;
         }
         wetMatch[(size_t) ch].prepare (sampleRate, 0.8f);
     }

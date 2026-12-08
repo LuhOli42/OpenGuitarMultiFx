@@ -6,6 +6,7 @@
 
 #include <array>
 #include <memory>
+#include <vector>
 
 namespace openguitarmultifx
 {
@@ -57,11 +58,44 @@ private:
     static constexpr int numDiffusers = 3;
     static constexpr float diffuserDelayMs[numDiffusers] = { 2.7f, 1.3f, 0.63f };
 
+    /** A TRUE Schroeder allpass (|H| = 1 at every frequency): v = x + g v[n-M], y = -g v + v[n-M].
+        DelayLine.h's AllpassFilter is the Freeverb variant, y = -x + w[n-M], whose magnitude swings between 1
+        and (1+g)/(1-g)... it is a comb (+-4.4 dB per stage at g = 0.5). Inside a reverb tail that is part of the
+        sound; on the near field of a cab it rang at ~1.5 kHz and cut -36 dB notches, so this block uses its own. */
+    struct SchroederAllpass
+    {
+        std::vector<float> buffer;
+        int pos = 0;
+        float g = 0.5f;
+
+        void prepare (double sampleRate, float delayMs)
+        {
+            buffer.assign ((size_t) juce::jmax (1, (int) (delayMs * 0.001f * (float) sampleRate)), 0.0f);
+            pos = 0;
+        }
+
+        void clear() noexcept
+        {
+            std::fill (buffer.begin(), buffer.end(), 0.0f);
+            pos = 0;
+        }
+
+        float process (float input) noexcept
+        {
+            const float delayed = buffer[(size_t) pos];
+            const float v = input + g * delayed;
+            buffer[(size_t) pos] = v;
+            if (++pos >= (int) buffer.size())
+                pos = 0;
+            return delayed - g * v;
+        }
+    };
+
     FractionalDelayLine delayLine;
     std::array<std::array<Tap, numTaps>, 2> taps;
     std::array<std::array<float, numTaps>, 2> lowpassState;
     std::array<float, numTaps> lowpassCoeff;
-    std::array<std::array<AllpassFilter, numDiffusers>, 2> diffusers;
+    std::array<std::array<SchroederAllpass, numDiffusers>, 2> diffusers;
     std::array<WetLevelMatcher, 2> wetMatch;
 
     double currentSampleRate = 0.0;
