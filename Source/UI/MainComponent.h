@@ -88,8 +88,20 @@ public:
         is a real capacity rather than just "how many we draw". */
     static constexpr int numRows = 4;
 
-    MainComponent();
+    /** `hostedInPlugin`: the VST3/AU build -- the DAW owns the audio device and MIDI ports (see
+        AudioEngine::setHosted), so no device is opened and no MIDI input is enumerated here. */
+    explicit MainComponent (bool hostedInPlugin = false);
     ~MainComponent() override;
+
+    /** The plugin's AudioProcessor drives the engine's hosted entry points (hostPrepare/hostProcess). */
+    AudioEngine& getAudioEngine() noexcept { return audioEngine; }
+
+    /** Plugin state (getStateInformation / setStateInformation): the whole rig as preset XML. Message thread. */
+    std::unique_ptr<juce::XmlElement> createStateXml() const { return buildPresetXml(); }
+    void restoreStateXml (const juce::XmlElement& xml);
+
+    /** MIDI from the host, already moved off the audio thread by the plugin -- same handling as a MIDI port. */
+    void handleHostMidi (const juce::MidiMessage& message) { handleMidiMessage (message, false); }
 
     void paint (juce::Graphics& g) override;
     void resized() override;

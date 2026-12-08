@@ -72,6 +72,12 @@ AudioEngine::~AudioEngine()
 
 bool AudioEngine::start()
 {
+    if (hosted)
+    {
+        startTimer (100); // the DAW owns the device; only the reclaimer sweep runs here
+        return true;
+    }
+
     const auto err = openDevice();
 
     // Callback + sweep timer run even when the open failed: the UI then
@@ -88,10 +94,15 @@ juce::String AudioEngine::retryDevice()
     // A no-op while a device is open -- the point is recovering a FAILED
     // open (interface plugged in late, device missing at boot), not
     // interrupting whatever is currently playing with a re-initialise.
-    if (deviceManager.getCurrentAudioDevice() != nullptr)
+    if (hosted || deviceManager.getCurrentAudioDevice() != nullptr)
         return {};
 
     return openDevice();
+}
+
+bool AudioEngine::isAudioAvailable() const
+{
+    return hosted || deviceManager.getCurrentAudioDevice() != nullptr;
 }
 
 juce::String AudioEngine::openDevice()
@@ -256,6 +267,8 @@ juce::Array<double> AudioEngine::getAvailableSampleRates() const
 
 juce::String AudioEngine::setSampleRate (double newRate)
 {
+    if (hosted)
+        return "The host (DAW) sets the sample rate";
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr)
         return "no audio device is open";
@@ -298,6 +311,8 @@ juce::Array<int> AudioEngine::getAvailableBufferSizes() const
 
 int AudioEngine::getCurrentBufferSize() const
 {
+    if (hosted)
+        return blockSize.load (std::memory_order_relaxed);
     if (auto* device = deviceManager.getCurrentAudioDevice())
         return device->getCurrentBufferSizeSamples();
     return 0;
@@ -305,6 +320,8 @@ int AudioEngine::getCurrentBufferSize() const
 
 juce::String AudioEngine::setBufferSize (int newSize)
 {
+    if (hosted)
+        return "The host (DAW) sets the buffer size";
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr)
         return "no audio device is open";
@@ -355,6 +372,8 @@ namespace
 
 juce::String AudioEngine::describeInterface() const
 {
+    if (hosted)
+        return "Plugin -- audio device, sample rate and buffer size are set by the host (DAW)";
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr)
         return "No audio device open";
@@ -400,7 +419,9 @@ void AudioEngine::addSpillover (std::unique_ptr<Spillover::Unit> unit)
 
     unit->graph->setAudioCallerIsRealtime (callbackIsRealtime.load (std::memory_order_relaxed));
     int deviceChannels = 2;
-    if (auto* device = deviceManager.getCurrentAudioDevice())
+    if (hosted)
+        deviceChannels = juce::jlimit (2, maxSaneChannelCount, hostOutputs);
+    else if (auto* device = deviceManager.getCurrentAudioDevice())
         deviceChannels = juce::jlimit (2, maxSaneChannelCount, device->getActiveOutputChannels().countNumberOfSetBits());
     unit->prepare (sr, bs, 2, deviceChannels); // prepareIfNeeded keeps every processor's tail state
     spillover.add (std::move (unit));
@@ -553,15 +574,41 @@ void AudioEngine::detectCallbackRealtime() noexcept
 
 void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
+    if (device == nullptr)
+        return;
+    prepareStream (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples(),
+                   device->getInputChannelNames().size(), device->getOutputChannelNames().size());
+}
+
+void AudioEngine::hostPrepare (double newSampleRate, int maxBlockSize, int numInputs, int numOutputs)
+{
+    hostInputs = numInputs;
+    hostOutputs = numOutputs;
+    prepareStream (newSampleRate, maxBlockSize, numInputs, numOutputs);
+}
+
+void AudioEngine::hostRelease()
+{
+    audioDeviceStopped();
+}
+
+void AudioEngine::hostProcess (const float* const* inputs, int numInputs, float* const* outputs, int numOutputs, int numSamples)
+{
+    audioDeviceIOCallbackWithContext (inputs, numInputs, outputs, numOutputs, numSamples, {});
+}
+
+void AudioEngine::prepareStream (double rate, int bufferSize, int numInputs, int numOutputs)
+{
+    const double devRate = rate > 0.0 ? rate : 48000.0;
     // A (re)opened device may invoke the callback from a DIFFERENT
     // thread or scheduling policy -- the old classification is stale,
     // re-detect on the new stream's first callback.
     callbackRealtimeDetected.store (false, std::memory_order_relaxed);
     callbackIsRealtime.store (false, std::memory_order_relaxed);
     for (auto& limiter : outputLimiters)
-        limiter.prepare (device != nullptr ? device->getCurrentSampleRate() : 48000.0);
+        limiter.prepare (devRate);
     activeChannelMask = 0;
-    clickCapture.prepare (device != nullptr ? device->getCurrentSampleRate() : 48000.0);
+    clickCapture.prepare (devRate);
 
     activeGraph = nullptr; // the callback is not running: forget any graph that may have been swept while stopped
     swapFadeActive = false;
@@ -570,25 +617,24 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     spillover.reset(); // spills were prepared for the old stream's rate/block size -- cut them all
     // Pre-sized here (control thread) so the swap fade in processCurrentGraph() never allocates on the audio
     // thread: the ring must hold the larger of one callback or the ~10 ms fade window.
-    const double devRate = device->getCurrentSampleRate() > 0.0 ? device->getCurrentSampleRate() : 48000.0;
-    outputTailRing.setSize (juce::jmax (1, device->getOutputChannelNames().size()),
-                            juce::jmax (1, juce::jmax (device->getCurrentBufferSizeSamples(), (int) (0.010 * devRate))),
+    outputTailRing.setSize (juce::jmax (1, numOutputs),
+                            juce::jmax (1, juce::jmax (bufferSize, (int) (0.010 * devRate))),
                             false, true, false);
 
-    EffectProcessor::DeviceIo::setAvailableChannels (juce::jmin (maxSaneChannelCount, device->getInputChannelNames().size()),
-                                                     juce::jmin (maxSaneChannelCount, device->getOutputChannelNames().size()));
+    EffectProcessor::DeviceIo::setAvailableChannels (juce::jmin (maxSaneChannelCount, numInputs),
+                                                     juce::jmin (maxSaneChannelCount, numOutputs));
 
-    sampleRate.store (device->getCurrentSampleRate(), std::memory_order_relaxed);
-    blockSize.store (device->getCurrentBufferSizeSamples(), std::memory_order_relaxed);
-    pitchDetector.prepare (device->getCurrentSampleRate());
-    masterEq.prepare (device->getCurrentSampleRate(), 2);
-    masterGainSmooth.reset (device->getCurrentSampleRate(), 0.02); // ~20 ms ramp, see setMasterGainDb()
+    sampleRate.store (devRate, std::memory_order_relaxed);
+    blockSize.store (bufferSize, std::memory_order_relaxed);
+    pitchDetector.prepare (devRate);
+    masterEq.prepare (devRate, 2);
+    masterGainSmooth.reset (devRate, 0.02); // ~20 ms ramp, see setMasterGainDb()
     masterGainSmooth.setCurrentAndTargetValue (masterGainLinear.load (std::memory_order_relaxed));
 
     // The graph that is already published was prepared for whatever rate the device ran at before (a rate change, a re-opened device);
     // the callback is not running yet, so preparing it here is safe. A processor whose rate did not change ignores the call.
     if (auto* graph = graphSlot.currentRaw())
-        graph->prepare (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples(), 2);
+        graph->prepare (devRate, bufferSize, 2);
 }
 
 void AudioEngine::audioDeviceStopped()
@@ -808,6 +854,13 @@ void AudioEngine::timerCallback()
 
 juce::StringArray AudioEngine::getAvailableInputChannelNames() const
 {
+    if (hosted)
+    {
+        juce::StringArray names;
+        for (int i = 0; i < juce::jmin (maxSaneChannelCount, hostInputs); ++i)
+            names.add ("In " + juce::String (i + 1));
+        return names;
+    }
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr)
         return {};
@@ -822,10 +875,10 @@ juce::StringArray AudioEngine::getAvailableOutputPairNames() const
 {
     juce::StringArray pairs;
     auto* device = deviceManager.getCurrentAudioDevice();
-    if (device == nullptr)
+    if (device == nullptr && ! hosted)
         return pairs;
 
-    const auto count = juce::jmin (maxSaneChannelCount, device->getOutputChannelNames().size());
+    const auto count = juce::jmin (maxSaneChannelCount, hosted ? hostOutputs : device->getOutputChannelNames().size());
     for (int i = 0; i < count; i += 2)
     {
         pairs.add (i + 1 < count ? "Out " + juce::String (i + 1) + "/" + juce::String (i + 2)

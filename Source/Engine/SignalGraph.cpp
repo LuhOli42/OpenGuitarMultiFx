@@ -1,6 +1,7 @@
 #include "CpuAffinity.h"
 #include "SignalGraph.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 namespace openguitarmultifx
@@ -322,7 +323,7 @@ void SignalGraph::prepare (double sampleRate, int maxBlockSize, int numChannels)
         for (auto& c : pipeProcessorCost)
             c.store (0.0f, std::memory_order_relaxed);
         if (! pipeSendMode)
-            pipeSplit = (int) juce::jmax<size_t> (1, n / 2);
+            pipeSplit = (int) std::max<size_t> (1, n / 2);
         else
             for (auto& slot : pipeSlots)
                 slot.dry.setSize (numChannels, maxBlockSize, false, true, true);

@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "../Platform.h"
 #include "Theme.h"
 #include "MidiLearnPresetXml.h"
 #include "MidiSourceCc.h"
@@ -139,7 +140,7 @@ namespace
 
 }
 
-MainComponent::MainComponent()
+MainComponent::MainComponent (bool hostedInPlugin)
 {
     registerBuiltInEffects (registry);
 
@@ -186,7 +187,8 @@ MainComponent::MainComponent()
         presetBadge.setDisplayTypeface (laf->getExtraBoldTypeface());
 
     addAndMakeVisible (cpuPill);
-    tempPill.setVisible (readHottestZoneCelsius() > 0.0f); // desktops have no thermal zones
+    // The board's thermal zones (a laptop has them too, but there the temperature is not ours to watch).
+    tempPill.setVisible (platform::hasBoardSettings && readHottestZoneCelsius() > 0.0f);
     addChildComponent (tempPill);
 
     // Live clocks / busy-% of the slow cores, fast cores and GPU, drawn over the UI. Off until asked for: Settings > Audio >
@@ -207,10 +209,13 @@ MainComponent::MainComponent()
 
     // Wi-Fi / Bluetooth: the top bar only shows whether something is connected (small, not tappable); the screens that
     // manage them live in Settings > Connections.
-    addAndMakeVisible (wifiButton);
+    // Board build only (Platform.h): on a PC or in a DAW the OS owns the network and Bluetooth.
+    addChildComponent (wifiButton);
     wifiButton.setStatusOnly (true);
-    addAndMakeVisible (bluetoothButton);
+    wifiButton.setVisible (platform::hasBoardSettings);
+    addChildComponent (bluetoothButton);
     bluetoothButton.setStatusOnly (true);
+    bluetoothButton.setVisible (platform::hasBoardSettings);
     wifiConnected = readWifiConnected();
     bluetoothConnected = readBluetoothConnected();
     wifiButton.setLit (wifiConnected);
@@ -350,11 +355,12 @@ MainComponent::MainComponent()
         masterBusSaveCountdown = 10; // trailing-edge save in timerCallback (~500 ms)
     };
 
+    audioEngine.setHosted (hostedInPlugin);
     audioEngine.start();
     // start()'s return reflects the requested setup, not the final device state --
     // its USB-switch path can fail on both legs and still return true. The only
     // honest liveness signal is whether a device is open right now.
-    audioDeviceOk = audioEngine.getDeviceManager().getCurrentAudioDevice() != nullptr;
+    audioDeviceOk = audioEngine.isAudioAvailable();
     // The warning used to be all it offered; now there's an action too
     // (audit #93 item 2). Set here, not only on timer transitions -- a
     // failed first open means the transition check never fires.
@@ -373,8 +379,10 @@ MainComponent::MainComponent()
         audioEngine.setMasterEqBands (master.bands);
         audioEngine.setOutputLimiterEnabled (master.limiter);
     }
-    audioEngine.setSendMode (sendModeFile().existsAsFile() && sendModeFile().loadFileAsString().trim() == "on");
-    audioEngine.setPerformanceMode (performanceModeFile().existsAsFile()
+    // The two fast cores of the board's A733 (Platform.h): elsewhere both stay off whatever an old file says.
+    audioEngine.setSendMode (platform::hasBoardSettings && sendModeFile().existsAsFile()
+                             && sendModeFile().loadFileAsString().trim() == "on");
+    audioEngine.setPerformanceMode (platform::hasBoardSettings && performanceModeFile().existsAsFile()
                                     && performanceModeFile().loadFileAsString().trim() == "on");
 
     // Row 0 starts wired device-in -> device-out so the app still makes
@@ -414,7 +422,7 @@ MainComponent::MainComponent()
     // parameterPanel.refresh()) are all cheap enough not to mind running
     // 4x more often.
     startTimer (50);
-    addEffectPool.addJob ([this] { probeStore.warm (registry); }); // the Add Effect browser's icon sources, built once
+    addEffectPool.addJob ([this, alive = aliveFlag] { probeStore.warm (registry, *alive); }); // the Add Effect browser's icon sources, built once
     juce::Timer::callAfterDelay (4000, [this, alive = aliveFlag]
     {
         if (alive->load() && addEffectBrowser == nullptr)
@@ -425,11 +433,13 @@ MainComponent::MainComponent()
     // available MIDI input, not just one picked in a settings screen --
     // there's no MIDI device picker yet, and a pedalboard's foot
     // controller is normally the only MIDI device plugged in anyway.
-    for (auto& midiInput : juce::MidiInput::getAvailableDevices())
-    {
-        audioEngine.getDeviceManager().setMidiInputDeviceEnabled (midiInput.identifier, true);
-        audioEngine.getDeviceManager().addMidiInputDeviceCallback (midiInput.identifier, this);
-    }
+    // Hosted: the DAW owns the MIDI ports and passes MIDI in with the audio (handleHostMidi).
+    if (! hostedInPlugin)
+        for (auto& midiInput : juce::MidiInput::getAvailableDevices())
+        {
+            audioEngine.getDeviceManager().setMidiInputDeviceEnabled (midiInput.identifier, true);
+            audioEngine.getDeviceManager().addMidiInputDeviceCallback (midiInput.identifier, this);
+        }
 
     scenemidi::load (sceneMidi);
     tunersettings::load (tunerSettings);
@@ -439,7 +449,7 @@ MainComponent::MainComponent()
 
     // Kernels without the ALSA sequencer (the Cubie A7S image): read the rawmidi nodes directly, or no controller
     // would ever reach MIDI Learn.
-    if (RawMidiInput::isNeeded())
+    if (! hostedInPlugin && RawMidiInput::isNeeded())
     {
         rawMidi = std::make_unique<RawMidiInput> ([this] (const juce::MidiMessage& message)
                                                   { handleIncomingMidiMessage (nullptr, message); });
@@ -458,10 +468,16 @@ MainComponent::~MainComponent()
     rawMidi = nullptr;        // its thread calls handleIncomingMidiMessage()
     bleMidi = nullptr;        // same
 
-    for (auto& midiInput : juce::MidiInput::getAvailableDevices())
-        audioEngine.getDeviceManager().removeMidiInputDeviceCallback (midiInput.identifier, this);
+    if (! audioEngine.isHosted())
+        for (auto& midiInput : juce::MidiInput::getAvailableDevices())
+            audioEngine.getDeviceManager().removeMidiInputDeviceCallback (midiInput.identifier, this);
 
     audioEngine.stop(); // must happen before chain's processors are destroyed by the member destructors below
+
+    // Wait for the background jobs to finish (with aliveFlag down they stop at the next effect boundary) instead of
+    // letting ~ThreadPool give up after its timeout and kill the thread mid-construction -- that freed memory a job
+    // was still writing and crashed the plugin when a DAW destroyed an instance right after creating it.
+    addEffectPool.removeAllJobs (true, -1);
 }
 
 void MainComponent::addEffectAsync (const juce::String& registryName, int targetGridSlot, int cabSelection)
@@ -3588,6 +3604,16 @@ void MainComponent::restoreUndoState (const juce::XmlElement& target)
     updatePresetDisplay();
 }
 
+void MainComponent::restoreStateXml (const juce::XmlElement& xml)
+{
+    applyPresetXml (xml);
+    if (auto now = buildPresetXml())
+        undoHistory.adopt (*now);
+    undoButton.setEnabled (undoHistory.canUndo());
+    redoButton.setEnabled (undoHistory.canRedo());
+    updatePresetDisplay();
+}
+
 void MainComponent::timerCallback()
 {
     refreshBypassPedalDisplay();
@@ -3616,7 +3642,7 @@ void MainComponent::timerCallback()
     // start()/rate-switch results -- a mid-session unplug, a start() that
     // returned true with no device left open, or a failed rate switch that
     // then recovered all reduce to the same question: is a device open now.
-    const bool deviceOk = audioEngine.getDeviceManager().getCurrentAudioDevice() != nullptr;
+    const bool deviceOk = audioEngine.isAudioAvailable();
     if (deviceOk != audioDeviceOk)
     {
         audioDeviceOk = deviceOk;
@@ -3625,7 +3651,7 @@ void MainComponent::timerCallback()
     }
 
     cpuPill.setCpu (audioDeviceOk ? (float) audioEngine.getCurrentCpuUsage() : 0.0f, audioDeviceOk);
-    if (++connectionPollCounter >= 40) // every ~2 s, two cheap sysfs reads (no process is started)
+    if (platform::hasBoardSettings && ++connectionPollCounter >= 40) // every ~2 s, two cheap sysfs reads (no process is started)
     {
         connectionPollCounter = 0;
         wifiConnected = readWifiConnected();
@@ -4071,6 +4097,7 @@ void MainComponent::resized()
     if (retryAudioButton.isVisible())
         placeRight (retryAudioButton, 72, touch::minTapTarget);
     placeRight (liveButton, touch::minTapTarget, touch::minTapTarget);
+    if (wifiButton.isVisible())
     {
         // The two status icons share one narrow column, Wi-Fi above Bluetooth.
         constexpr int iconSize = 24, iconGap = 4, columnWidth = 26;

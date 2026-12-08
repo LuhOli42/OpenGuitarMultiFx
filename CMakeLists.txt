@@ -145,11 +145,23 @@ juce_add_binary_data(OpenGuitarMultiFx_IRs
 # A real (if dev-facing, pre-touch, pre-Phase-7) GUI, not a console app --
 # see AGENT.md: the user wants to SEE the chain being built, not just trust
 # test output. Still no presets/split-merge yet, on purpose.
+# The standalone app (+ tests and RenderFx) is the Linux device build: EGL, GIO and libcurl. The VST3/AU plugin
+# builds everywhere -- on macOS/Windows it is the only target (OGMFX_BUILD_APP defaults OFF there).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(OGMFX_APP_DEFAULT ON)
+else()
+  set(OGMFX_APP_DEFAULT OFF)
+endif()
+option(OGMFX_BUILD_APP "Build the standalone app, tests and RenderFx" ${OGMFX_APP_DEFAULT})
+option(OGMFX_BUILD_PLUGIN "Build the VST3 (and AU on macOS) plugin" ON)
+
+if(OGMFX_BUILD_APP)
 juce_add_gui_app(OpenGuitarMultiFx
   PRODUCT_NAME "OpenGuitarMultiFx"
   COMPANY_NAME "OpenGuitarMultiFx"
   BUNDLE_ID "com.openguitarmultifx.OpenGuitarMultiFx"
 )
+endif()
 
 # Production sources shared by the GUI app, the test runner and the offline
 # RenderFx tool. They used to be listed in each of the three targets, so a
@@ -382,8 +394,7 @@ target_precompile_headers(OpenGuitarMultiFx_Core PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/Source/Effects/NodalCircuit.h"
 )
 
-target_sources(OpenGuitarMultiFx PRIVATE
-  Source/Main.cpp
+set(OGMFX_UI_SOURCES
   Source/Engine/AudioEngine.cpp
   Source/UI/AddEffectBrowserDialog.cpp
   Source/UI/ChainContainer.cpp
@@ -409,6 +420,12 @@ target_sources(OpenGuitarMultiFx PRIVATE
   Source/Tone3000/Tone3000Manager.cpp
   Source/Updater/AppUpdater.cpp
   ThirdParty/qrcodegen/qrcodegen.cpp
+)
+
+if(OGMFX_BUILD_APP)
+target_sources(OpenGuitarMultiFx PRIVATE
+  Source/Main.cpp
+  ${OGMFX_UI_SOURCES}
 )
 
 # ThirdParty/qrcodegen: Nayuki's QR Code generator v1.8.0 (MIT, LICENSE.txt
@@ -468,6 +485,114 @@ target_link_libraries(OpenGuitarMultiFx PRIVATE
 # The UI draws through the GPU: EGL + OpenGL ES (see cmake/JuceEglPatch.cmake and Source/UI/GpuRendering.h).
 target_compile_definitions(OpenGuitarMultiFx PRIVATE JUCE_OPENGL_LINUX_EGL=1)
 
+# Which settings the standalone app offers (Source/Platform.h): "board" = the aarch64 device image (Wi-Fi/Bluetooth,
+# fast-core modes, CPU clock, system monitor, updater), "desktop" = a PC. auto: board when building for aarch64 Linux.
+set(OGMFX_PLATFORM "auto" CACHE STRING "Standalone app platform profile: auto, board or desktop")
+set_property(CACHE OGMFX_PLATFORM PROPERTY STRINGS auto board desktop)
+set(OGMFX_APP_PLATFORM "${OGMFX_PLATFORM}")
+if(OGMFX_APP_PLATFORM STREQUAL "auto")
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+    set(OGMFX_APP_PLATFORM "board")
+  else()
+    set(OGMFX_APP_PLATFORM "desktop")
+  endif()
+endif()
+message(STATUS "OGMFX app platform: ${OGMFX_APP_PLATFORM}")
+if(OGMFX_APP_PLATFORM STREQUAL "board")
+  target_compile_definitions(OpenGuitarMultiFx PRIVATE OGMFX_PLATFORM_BOARD=1)
+endif()
+endif() # OGMFX_BUILD_APP
+
+if(OGMFX_BUILD_PLUGIN)
+  # A plugin is a shared library: everything linked into it must be position-independent. Only when the plugin is
+  # built -- the device image (OGMFX_BUILD_PLUGIN=OFF in scripts/cross-build.sh) keeps its non-PIC code.
+  set_target_properties(OpenGuitarMultiFx_Core nam_core OpenGuitarMultiFx_Fonts OpenGuitarMultiFx_Icons OpenGuitarMultiFx_IRs
+                        PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+  # The whole app inside a plugin (Source/Plugin/): same UI sources and core library, the AudioEngine in hosted mode.
+  # Plugin codes are permanent once a DAW project saved one -- never change them.
+  set(OGMFX_PLUGIN_FORMATS VST3)
+  if(APPLE)
+    list(APPEND OGMFX_PLUGIN_FORMATS AU)
+  endif()
+  juce_add_plugin(OpenGuitarMultiFxPlugin
+    PRODUCT_NAME "OpenGuitarMultiFx"
+    COMPANY_NAME "OpenGuitarMultiFx"
+    BUNDLE_ID "com.openguitarmultifx.OpenGuitarMultiFx.plugin"
+    PLUGIN_MANUFACTURER_CODE Ogmf
+    PLUGIN_CODE Ogfx
+    FORMATS ${OGMFX_PLUGIN_FORMATS}
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    VST3_CATEGORIES Fx Distortion
+    AU_MAIN_TYPE kAudioUnitType_MusicEffect
+  )
+  target_sources(OpenGuitarMultiFxPlugin PRIVATE
+    Source/Plugin/PluginProcessor.cpp
+    Source/Plugin/PluginEditor.cpp
+    ${OGMFX_UI_SOURCES}
+  )
+  target_include_directories(OpenGuitarMultiFxPlugin PRIVATE Source ThirdParty/qrcodegen)
+  target_compile_definitions(OpenGuitarMultiFxPlugin PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    OGMFX_PLATFORM_PLUGIN=1
+    OGMFX_VERSION="${OGMFX_VERSION}"
+  )
+  target_link_libraries(OpenGuitarMultiFxPlugin PRIVATE
+    OpenGuitarMultiFx_Core
+    juce::juce_audio_basics
+    juce::juce_audio_devices
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_core
+    juce::juce_cryptography
+    juce::juce_dsp
+    juce::juce_events
+    juce::juce_gui_basics
+    juce::juce_gui_extra
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+    nam_core
+    chowdsp::chowdsp_wdf
+    OpenGuitarMultiFx_Fonts
+    OpenGuitarMultiFx_Icons
+    OpenGuitarMultiFx_IRs
+  )
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(CURL REQUIRED)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+    target_compile_definitions(OpenGuitarMultiFxPlugin PUBLIC JUCE_USE_CURL=1)
+    target_link_libraries(OpenGuitarMultiFxPlugin PRIVATE CURL::libcurl PkgConfig::GIO)
+  endif()
+
+  # A minimal VST3 host that loads the built plugin like a DAW would (audio, state, editor) -- run by plugins.yml
+  # on every OS and locally: build/OpenGuitarMultiFx_PluginHostSmoke_artefacts/Release/... <path to .vst3>.
+  juce_add_console_app(OpenGuitarMultiFx_PluginHostSmoke
+    PRODUCT_NAME "OpenGuitarMultiFx PluginHostSmoke"
+    BUNDLE_ID "com.openguitarmultifx.PluginHostSmoke"
+  )
+  target_sources(OpenGuitarMultiFx_PluginHostSmoke PRIVATE Tests/PluginHostSmoke.cpp)
+  target_compile_definitions(OpenGuitarMultiFx_PluginHostSmoke PRIVATE
+    JUCE_PLUGINHOST_VST3=1
+    JUCE_MODAL_LOOPS_PERMITTED=1
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+  )
+  target_link_libraries(OpenGuitarMultiFx_PluginHostSmoke PRIVATE
+    juce::juce_audio_processors
+    juce::juce_gui_basics
+    juce::juce_recommended_config_flags
+  )
+endif()
+
+if(OGMFX_BUILD_APP)
 enable_testing()
 add_subdirectory(Tests)
 
@@ -491,3 +616,4 @@ install(FILES packaging/ogmfx-updater.sudoers DESTINATION sudoers)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/updater/ogmfx-update.sh")
   install(PROGRAMS updater/ogmfx-update.sh DESTINATION sbin)
 endif()
+endif() # OGMFX_BUILD_APP

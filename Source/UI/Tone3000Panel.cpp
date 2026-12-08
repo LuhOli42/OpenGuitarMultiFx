@@ -1,4 +1,5 @@
 #include "Tone3000Panel.h"
+#include "../Platform.h"
 #include "OverlayChrome.h"
 #include "OpenGuitarMultiFxLookAndFeel.h"
 #include "Theme.h"
@@ -117,6 +118,7 @@ Tone3000Panel::Tone3000Panel (Tone3000Manager& managerToUse, AppUpdater& updater
         b->setRadioGroupId (4701);
         b->setToggleState (i == 0, juce::dontSendNotification);
         b->onClick = [this, i] { selectSection (i); };
+        b->setVisible (isSectionAvailable (i));
     }
 
     juce::Component* pages[] = { &appearancePage, &audioPage, &connectionsPage, &qualityPage, &tone3000Page, &midiPage, &expressionPage, &updatesPage, &aboutPage };
@@ -393,12 +395,19 @@ Tone3000Panel::Tone3000Panel (Tone3000Manager& managerToUse, AppUpdater& updater
     aboutIntroLabel.setText ("About", juce::dontSendNotification);
     aboutPage.addAndMakeVisible (aboutDetailsLabel);
     aboutDetailsLabel.setFont (juce::Font (15.0f));
-    aboutDetailsLabel.setText ("OpenGuitarMultiFx - one settings surface for theme, audio, quality, TONE3000, MIDI and updates.\n"
+    aboutDetailsLabel.setText ("OpenGuitarMultiFx (" + juce::String (platform::name()) + " build) - one settings surface for theme, audio, quality, TONE3000, MIDI and updates.\n"
                                "The selected theme only changes the look; sound and presets never depend on it.",
                                juce::dontSendNotification);
 
     addAndMakeVisible (closeButton);
     closeButton.onClick = [this] { if (onPopOverlay) onPopOverlay(); };
+
+    if (! platform::hasBoardSettings)
+        for (juce::Component* c : std::initializer_list<juce::Component*> {
+                 &perfSectionLabel, &perfButton, &perfHintLabel, &sendSectionLabel, &sendButton, &sendHintLabel,
+                 &slowClockSectionLabel, &slowAutoButton, &slowFullButton, &slowMaxButton, &slow780Button, &slow416Button,
+                 &slowClockHintLabel, &monitorSectionLabel, &monitorButton, &monitorHintLabel })
+            c->setVisible (false);
 
     applyLabelColours();
     refreshLoginState();
@@ -555,8 +564,21 @@ void Tone3000Panel::refreshNavButtons()
     }
 }
 
+bool Tone3000Panel::isSectionAvailable (int index)
+{
+    switch (index)
+    {
+        case 1: return platform::ownsAudioDevice || platform::hasBoardSettings;   // audio
+        case 2: return platform::hasBoardSettings;                                // connections (Wi-Fi / Bluetooth)
+        case 7: return platform::hasBoardSettings;                                // updates (the board's updater)
+        default: return true;
+    }
+}
+
 void Tone3000Panel::selectSection (int index)
 {
+    if (! isSectionAvailable (index))
+        return;
     Section next;
     switch (index)
     {
@@ -803,6 +825,8 @@ void Tone3000Panel::resized()
     auto rail = navRailBounds.reduced (12, 10);
     for (auto* component : navButtons)
     {
+        if (! component->isVisible())
+            continue;
         component->setBounds (rail.removeFromTop (touch::minTapTarget));
         rail.removeFromTop (8);
     }
@@ -897,36 +921,39 @@ int Tone3000Panel::layoutActivePage (juce::Rectangle<int> bounds)
             bufferHintLabel.setBounds (area.removeFromTop (48));
             area.removeFromTop (14);
 
-            perfSectionLabel.setBounds (area.removeFromTop (26));
-            area.removeFromTop (6);
-            perfButton.setBounds (area.removeFromTop (touch::minTapTarget).removeFromLeft (110));
-            area.removeFromTop (6);
-            perfHintLabel.setBounds (area.removeFromTop (60));
-            area.removeFromTop (14);
-            sendSectionLabel.setBounds (area.removeFromTop (26));
-            area.removeFromTop (6);
-            sendButton.setBounds (area.removeFromTop (touch::minTapTarget).removeFromLeft (110));
-            area.removeFromTop (6);
-            sendHintLabel.setBounds (area.removeFromTop (60));
-            area.removeFromTop (14);
-            slowClockSectionLabel.setBounds (area.removeFromTop (26));
-            area.removeFromTop (6);
+            if (platform::hasBoardSettings)   // the A733's fast/slow cores: board build only
             {
-                auto row = area.removeFromTop (touch::minTapTarget);
-                for (auto* button : { &slowAutoButton, &slowFullButton, &slowMaxButton, &slow780Button, &slow416Button })
+                perfSectionLabel.setBounds (area.removeFromTop (26));
+                area.removeFromTop (6);
+                perfButton.setBounds (area.removeFromTop (touch::minTapTarget).removeFromLeft (110));
+                area.removeFromTop (6);
+                perfHintLabel.setBounds (area.removeFromTop (60));
+                area.removeFromTop (14);
+                sendSectionLabel.setBounds (area.removeFromTop (26));
+                area.removeFromTop (6);
+                sendButton.setBounds (area.removeFromTop (touch::minTapTarget).removeFromLeft (110));
+                area.removeFromTop (6);
+                sendHintLabel.setBounds (area.removeFromTop (60));
+                area.removeFromTop (14);
+                slowClockSectionLabel.setBounds (area.removeFromTop (26));
+                area.removeFromTop (6);
                 {
-                    button->setBounds (row.removeFromLeft (button == &slow780Button || button == &slow416Button ? 120 : 96));
-                    row.removeFromLeft (8);
+                    auto row = area.removeFromTop (touch::minTapTarget);
+                    for (auto* button : { &slowAutoButton, &slowFullButton, &slowMaxButton, &slow780Button, &slow416Button })
+                    {
+                        button->setBounds (row.removeFromLeft (button == &slow780Button || button == &slow416Button ? 120 : 96));
+                        row.removeFromLeft (8);
+                    }
                 }
+                area.removeFromTop (6);
+                slowClockHintLabel.setBounds (area.removeFromTop (112));
+                area.removeFromTop (14);
+                monitorSectionLabel.setBounds (area.removeFromTop (26));
+                area.removeFromTop (6);
+                monitorButton.setBounds (area.removeFromTop (touch::minTapTarget).removeFromLeft (110));
+                area.removeFromTop (6);
+                monitorHintLabel.setBounds (area.removeFromTop (60));
             }
-            area.removeFromTop (6);
-            slowClockHintLabel.setBounds (area.removeFromTop (112));
-            area.removeFromTop (14);
-            monitorSectionLabel.setBounds (area.removeFromTop (26));
-            area.removeFromTop (6);
-            monitorButton.setBounds (area.removeFromTop (touch::minTapTarget).removeFromLeft (110));
-            area.removeFromTop (6);
-            monitorHintLabel.setBounds (area.removeFromTop (60));
             break;
         }
         case Section::connections:

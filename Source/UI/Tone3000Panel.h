@@ -135,6 +135,8 @@ private:
     void layoutContent();
     int layoutActivePage (juce::Rectangle<int> bounds);
     void selectSection (int index);
+    /** Whether this build offers the section at nav index `index` (Platform.h). */
+    static bool isSectionAvailable (int index);
     void refreshNavButtons();
     void refreshThemeCards();
     void applyLabelColours();
