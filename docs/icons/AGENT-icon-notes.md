@@ -142,6 +142,7 @@ palette now for effects that don't exist yet.
 | NAMProcessor ("Neural Amp + Cab") | Amplificadores → Neura Amp + Cab | `Assets/Icons/neura_chip_cab.svg` (chip over a cab box) | `Source/Effects/NAMProcessor.cpp` |
 | IRLoaderProcessor ("Cab") | Amplificadores → Cab | `Assets/Icons/cab.svg` (box + 2x2 outline circles) | `Source/Effects/IRLoaderProcessor.cpp` |
 | IRLoaderProcessor ("Reverb") | Utilitarios → IR Loader (generic loaded-space convolution, not a named reverb type) | `Assets/Icons/cab.svg` (reused from the Cab role — was `hall.svg` as a stand-in until a real Hall block existed; freed up 2026-09-12 for HallReverbProcessor below, since the sheet's own dedicated grey "IR Loader" utility glyph still isn't confirmed) | `Source/Effects/IRLoaderProcessor.cpp` |
+| AmpInTheRoomProcessor ("Amp in the Room") | Cabs (early reflections, placed after a cab) | `Assets/Icons/cab.svg` (reused from Cab / Dynamic Cab — the block is the cab-in-a-room near field, and the sheet has no dedicated glyph for it) | `Source/Effects/AmpInTheRoomProcessor.cpp` |
 | DelayProcessor | Delay → Digital Delay | `Assets/Icons/digital_delay.svg` (3 filled dots decreasing in size) | `Source/Effects/DelayProcessor.cpp` |
 | TapeDelayProcessor | Delay → Tape Delay | `Assets/Icons/tape_delay.svg` (box + 2 reels + baseline) | `Source/Effects/TapeDelayProcessor.cpp` |
 | ReverbProcessor ("Ambient") | Reverb → Ambient | `Assets/Icons/ambient.svg` (3 concentric circles) | `Source/Effects/ReverbProcessor.cpp` |

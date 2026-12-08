@@ -155,6 +155,7 @@ target_sources(OpenGuitarMultiFx_Tests PRIVATE
   HallReverbProcessorTests.cpp
   PlateReverbProcessorTests.cpp
   RoomReverbProcessorTests.cpp
+  AmpInTheRoomTests.cpp
   ShimmerReverbProcessorTests.cpp
   GatedReverbProcessorTests.cpp
   AnalogDelayProcessorTests.cpp
