@@ -10,11 +10,13 @@ namespace openguitarmultifx::masterbus
 /** The calibrated output makeup (dB) applied at the device boundary for a FRESH
     install -- a linear, tone-neutral gain folded into the master-gain reference
     so that a nominal guitar (0.30 peak, i.e. the -20 dBFS-RMS reference the
-    unity calibration uses) leaves the app at a healthy level for the interface
-    (~-6 dBFS peak) instead of at guitar level (~-10.5 dBFS peak). It is a
+    unity calibration uses) leaves the app at a healthy level for the interface.
+    Measured (Tests/OutputLevelTests.cpp, 2026-12-08): amp + cab chains peak at
+    -13.7..-16.1 dBFS at unity (cabs take 3-6 dB off the bypass level), so +8 dB
+    lands them at -5.7..-8.1 dBFS -- clear of the limiter's -1.1 dBFS ceiling. It is a
     reference, not a user knob: master-bus gain stays dB-relative-to-reference,
     so the FooterBar master knob keeps the exact meaning it always had. */
-constexpr float kDefaultMakeupDb = 4.5f;
+constexpr float kDefaultMakeupDb = 8.0f;
 
 /** The master bus state (output gain + the free-form EQ band list + the
     output makeup reference), remembered across launches in one small XML file
