@@ -312,10 +312,10 @@ private:
     std::atomic<bool> tunerActive { false }; // see setTunerActive()
     std::atomic<float> inputGainDb { 0.0f }, inputGainLinear { 1.0f }; // see setInputGainDb()
     std::atomic<float> masterGainDb { 0.0f }, masterGainLinear { 1.0f }; // see setMasterGainDb()
-    // see setOutputMakeupDb(); linear starts at the fresh-install reference so hosts that never load
-    // master_bus.xml still get the calibrated level, exactly like a first launch would.
-    std::atomic<float> outputMakeupDb { masterbus::kDefaultMakeupDb };
-    std::atomic<float> outputMakeupLinear { juce::Decibels::decibelsToGain (masterbus::kDefaultMakeupDb) };
+    // see setOutputMakeupDb(); the ENGINE default is neutral (0 dB): only the standalone app applies the reference it
+    // loaded from master_bus.xml. Tests, offline renders and a plugin host (whose DAW owns gain staging) stay at unity.
+    std::atomic<float> outputMakeupDb { 0.0f };
+    std::atomic<float> outputMakeupLinear { 1.0f };
     // One per output pair (linked within a pair, independent across pairs): with rows routed to different pairs,
     // a peak on Out 1/2 must not duck Out 3/4.
     static constexpr int maxOutputPairs = 8;
