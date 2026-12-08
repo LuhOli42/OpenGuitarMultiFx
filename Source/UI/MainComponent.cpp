@@ -374,7 +374,12 @@ MainComponent::MainComponent (bool hostedInPlugin)
     // monitoring chain the whole rig plays through, not a per-preset sound. See MasterBusSettings.h.
     {
         const auto master = masterbus::loadState();
-        audioEngine.setOutputMakeupDb (master.makeupDb);
+        // The output makeup is the STANDALONE app's interface reference. Inside a DAW the host owns gain staging, so
+        // the plugin stays at unity -- but it saves the same master_bus.xml, so it must write the loaded value back
+        // untouched instead of the engine's 0 (or a plugin session would silently reset the standalone's level).
+        savedOutputMakeupDb = master.makeupDb;
+        if (! audioEngine.isHosted())
+            audioEngine.setOutputMakeupDb (master.makeupDb);
         audioEngine.setMasterGainDb (master.gainDb);
         footerBar.setMasterGainDb (master.gainDb);
         audioEngine.setMasterEqBands (master.bands);
@@ -3729,7 +3734,7 @@ void MainComponent::timerCallback()
     // after the last change, is plenty for a file read once per launch.
     if (masterBusSaveCountdown > 0 && --masterBusSaveCountdown == 0)
         masterbus::saveState ({ audioEngine.getMasterGainDb(), audioEngine.getMasterEqBands(), audioEngine.isOutputLimiterEnabled(),
-                                audioEngine.getOutputMakeupDb() });
+                                savedOutputMakeupDb });
 
     if (--ticksUntilDirtyCheck <= 0)
     {

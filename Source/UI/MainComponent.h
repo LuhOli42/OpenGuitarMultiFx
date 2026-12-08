@@ -492,6 +492,7 @@ private:
     // >0 while a master-bus change (footer gain knob or EQ-band edit) is
     // waiting for its debounced save -- see timerCallback().
     int masterBusSaveCountdown = 0;
+    float savedOutputMakeupDb = 0.0f; // master_bus.xml's makeupDb, written back as loaded (see the master-bus load)
 
     ParameterPanel parameterPanel;
     PresetManager presets { getPresetsDirectory() };
