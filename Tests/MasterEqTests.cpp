@@ -205,23 +205,29 @@ public:
             file.deleteFile();
         }
 
-        beginTest ("master_bus.xml migration: pre-makeup files keep their old absolute level");
+        beginTest ("master_bus.xml migration: pre-makeup files adopt the calibrated makeup, keeping their own settings");
         {
-            // A file written before the makeup reference existed has no makeupDb
-            // attribute. It must load with makeupDb = 0 so the saved gainDb alone
-            // reproduces exactly the level the user had.
+            // A file written before the makeup reference existed has no makeupDb attribute. It adopts the
+            // calibrated reference (the whole point is a healthier output level for existing users too) while its
+            // saved gainDb / limiter / bands are kept as they were.
             auto oldFile = juce::File::createTempFile ("ogmfx_masterbus_old_");
             oldFile.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                                      "\n"
                                      "<MasterBus gainDb=\"-2.5\" limiter=\"1\"/>");
             const auto oldState = masterbus::loadState (oldFile);
             expectWithinAbsoluteError ((double) oldState.gainDb, -2.5, 0.01);
-            expectWithinAbsoluteError ((double) oldState.makeupDb, 0.0, 0.001);
+            expectWithinAbsoluteError ((double) oldState.makeupDb, (double) masterbus::kDefaultMakeupDb, 0.001);
             expect (oldState.limiter);
             oldFile.deleteFile();
 
-            // A missing file is the fresh-install case: only then does the
-            // calibrated default makeup apply.
+            // A file that already carries makeupDb keeps exactly that value (a later retune of the default does not
+            // silently move a user who already adopted a reference).
+            auto newFile = juce::File::createTempFile ("ogmfx_masterbus_new_");
+            newFile.replaceWithText ("<MasterBus gainDb=\"0\" limiter=\"1\" makeupDb=\"2.00\"/>");
+            expectWithinAbsoluteError ((double) masterbus::loadState (newFile).makeupDb, 2.0, 0.001);
+            newFile.deleteFile();
+
+            // A missing file is the fresh-install case: the calibrated default applies.
             auto missingFile = juce::File::createTempFile ("ogmfx_masterbus_missing_");
             missingFile.deleteFile();
             const auto freshState = masterbus::loadState (missingFile);

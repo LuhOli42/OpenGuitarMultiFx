@@ -26,11 +26,12 @@ constexpr float kDefaultMakeupDb = 4.5f;
 
     Migration rule for `makeupDb` (see loadState): the attribute only exists in
     files written by this version or later. A file WITHOUT it predates the
-    makeup reference and must keep its old absolute output, so it loads with
-    makeupDb = 0 -- the saved gainDb alone then reproduces today's level
-    exactly. Only a fresh install (no file at all) gets kDefaultMakeupDb, and
-    from then on saveState always writes the attribute, so any user who touches
-    the master section adopts the current reference explicitly. */
+    makeup reference and ADOPTS kDefaultMakeupDb, exactly like a fresh install
+    (decided 2026-12-08: existing rigs were the ones sending too little level to
+    the interface). Its saved gainDb, limiter and bands are kept untouched, so
+    the only audible change is kDefaultMakeupDb more output level. Once
+    saveState writes the attribute, the value is pinned: a later retune of
+    kDefaultMakeupDb does not move a user who already has one. */
 struct State
 {
     float gainDb = 0.0f;
@@ -68,11 +69,11 @@ inline State loadState (const juce::File& file)
 
     state.gainDb = juce::jlimit (-60.0f, 12.0f, (float) xml->getDoubleAttribute ("gainDb", 0.0));
     state.limiter = xml->getBoolAttribute ("limiter", true);
-    // A pre-makeup file keeps its old absolute output: no attribute means the
-    // saved gainDb alone is the whole reference (see State's migration rule).
+    // A pre-makeup file adopts the calibrated reference (see State's migration rule); its gainDb/bands/limiter are
+    // kept as saved, so the user hears the same tone, kDefaultMakeupDb louder.
     state.makeupDb = xml->hasAttribute ("makeupDb")
                          ? juce::jlimit (-24.0f, 24.0f, (float) xml->getDoubleAttribute ("makeupDb", 0.0))
-                         : 0.0f;
+                         : kDefaultMakeupDb;
 
     for (auto* bandXml : xml->getChildIterator())
     {
