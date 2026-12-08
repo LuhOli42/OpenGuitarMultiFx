@@ -58,7 +58,7 @@ MasterEqDialog::MasterEqDialog()
 
     addAndMakeVisible (lowVolumeSlider);
     lowVolumeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    lowVolumeSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    lowVolumeSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 90, touch::minTapTarget);
     lowVolumeSlider.getProperties().set ("masterEqTrackGap", true);
     lowVolumeSlider.setRange (0.0, 30.0, 0.5);
     lowVolumeSlider.setSkewFactor (1.0);
@@ -66,14 +66,13 @@ MasterEqDialog::MasterEqDialog()
     lowVolumeSlider.setTooltip ("dB quieter than stage volume (0 = off)");
     lowVolumeSlider.onValueChange = [this]
     {
-        lowVolumeValueLabel.setText (juce::String ((int) lowVolumeSlider.getValue()) + " dB", juce::dontSendNotification);
         if (onLowVolumeChanged) onLowVolumeChanged ((float) lowVolumeSlider.getValue());
     };
 
-    addAndMakeVisible (lowVolumeValueLabel);
-    lowVolumeValueLabel.setText ("0 dB", juce::dontSendNotification);
-    lowVolumeValueLabel.setFont (juce::Font (13.0f));
-    lowVolumeValueLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (lowVolumeHintLabel);
+    lowVolumeHintLabel.setText ("dB quieter than stage volume (0 = off)", juce::dontSendNotification);
+    lowVolumeHintLabel.setFont (juce::Font (13.0f));
+    lowVolumeHintLabel.setJustificationType (juce::Justification::centredRight);
 
     addAndMakeVisible (clearButton);
     clearButton.onClick = [this]
@@ -350,7 +349,6 @@ void MasterEqDialog::setLimiterEnabled (bool enabled)
 void MasterEqDialog::setLowVolumeDb (float db)
 {
     lowVolumeSlider.setValue (juce::jlimit (0.0, 30.0, (double) db), juce::dontSendNotification);
-    lowVolumeValueLabel.setText (juce::String ((int) lowVolumeSlider.getValue()) + " dB", juce::dontSendNotification);
 }
 
 void MasterEqDialog::resized()
@@ -368,7 +366,7 @@ void MasterEqDialog::resized()
     auto lowRow = top.removeFromTop (48);
     lowVolumeLabel.setBounds (lowRow.removeFromLeft (120));
     lowRow.removeFromLeft (8);
-    lowVolumeValueLabel.setBounds (lowRow.removeFromRight (90));
+    lowVolumeHintLabel.setBounds (lowRow.removeFromRight (330));
     lowRow.removeFromRight (8);
     lowVolumeSlider.setBounds (lowRow);
 
@@ -439,9 +437,8 @@ void MasterEqDialog::lookAndFeelChanged()
 {
     juce::Component::lookAndFeelChanged();
     const auto& t = theme::current();
-    for (auto* label : { &freqLabel, &gainLabel, &qLabel, &lowVolumeLabel })
+    for (auto* label : { &freqLabel, &gainLabel, &qLabel, &lowVolumeLabel, &lowVolumeHintLabel })
         label->setColour (juce::Label::textColourId, t.textMuted);
-    lowVolumeValueLabel.setColour (juce::Label::textColourId, t.text);
     selectedLabel.setColour (juce::Label::textColourId, t.text);
 }
 

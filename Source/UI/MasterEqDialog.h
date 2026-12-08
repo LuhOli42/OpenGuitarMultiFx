@@ -101,7 +101,7 @@ private:
     juce::TextButton clearButton { "Clear" };
     juce::Label lowVolumeLabel;
     juce::Slider lowVolumeSlider;
-    juce::Label lowVolumeValueLabel;
+    juce::Label lowVolumeHintLabel;
 
     // "+ band" row, one per type, in typeForIndex() order.
     std::array<juce::TextButton, 6> addButtons { juce::TextButton { "+" }, juce::TextButton { "+" }, juce::TextButton { "+" },
