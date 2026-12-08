@@ -278,6 +278,27 @@ public:
 
         if (! testEnvironment::underEmulation())
             expectLessOrEqual (worstPercent, 5.0);
+
+        beginTest ("control-thread fit time per Low Volume change");
+        {
+            // setLowVolumeDb() refits on the message thread on every slider move; on the board's slower cores a
+            // slow fit would stall the UI while dragging. Logged so the cost is visible per platform.
+            double fitWorstMs = 0.0, fitTotalMs = 0.0;
+            int fits = 0;
+            for (float x = 1.0f; x <= 30.0f; x += 1.0f)
+            {
+                const auto t0 = juce::Time::getHighResolutionTicks();
+                const auto spec = LoudnessCompensation::fitSpec (x, sr);
+                const double ms = 1000.0 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
+                juce::ignoreUnused (spec);
+                fitWorstMs = std::max (fitWorstMs, ms);
+                fitTotalMs += ms;
+                ++fits;
+            }
+            logMessage ("LoudnessCompensation fitSpec: avg " + juce::String (fitTotalMs / fits, 2) + " ms, worst "
+                        + juce::String (fitWorstMs, 2) + " ms per slider change");
+            expect (fits == 30);
+        }
     }
 };
 
