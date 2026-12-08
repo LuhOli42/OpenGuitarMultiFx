@@ -7,18 +7,36 @@
 namespace openguitarmultifx::masterbus
 {
 
-/** The master bus state (output gain + the free-form EQ band list), remembered
-    across launches in one small XML file under the same
-    `userApplicationDataDirectory/OpenGuitarMultiFx` base as inputgain.txt /
-    the tuning file -- app-level, NOT inside a preset: the master section
-    trims the room/monitoring chain the whole rig plays through, so it must
-    survive a preset switch the same way the interface's input gain does.
-    See InputGainSettings.h / TuningSettings.h for the convention. */
+/** The calibrated output makeup (dB) applied at the device boundary for a FRESH
+    install -- a linear, tone-neutral gain folded into the master-gain reference
+    so that a nominal guitar (0.30 peak, i.e. the -20 dBFS-RMS reference the
+    unity calibration uses) leaves the app at a healthy level for the interface
+    (~-6 dBFS peak) instead of at guitar level (~-10.5 dBFS peak). It is a
+    reference, not a user knob: master-bus gain stays dB-relative-to-reference,
+    so the FooterBar master knob keeps the exact meaning it always had. */
+constexpr float kDefaultMakeupDb = 4.5f;
+
+/** The master bus state (output gain + the free-form EQ band list + the
+    output makeup reference), remembered across launches in one small XML file
+    under the same `userApplicationDataDirectory/OpenGuitarMultiFx` base as
+    inputgain.txt / the tuning file -- app-level, NOT inside a preset: the
+    master section trims the room/monitoring chain the whole rig plays through,
+    so it must survive a preset switch the same way the interface's input gain
+    does. See InputGainSettings.h / TuningSettings.h for the convention.
+
+    Migration rule for `makeupDb` (see loadState): the attribute only exists in
+    files written by this version or later. A file WITHOUT it predates the
+    makeup reference and must keep its old absolute output, so it loads with
+    makeupDb = 0 -- the saved gainDb alone then reproduces today's level
+    exactly. Only a fresh install (no file at all) gets kDefaultMakeupDb, and
+    from then on saveState always writes the attribute, so any user who touches
+    the master section adopts the current reference explicitly. */
 struct State
 {
     float gainDb = 0.0f;
     std::vector<MasterEqBand> bands;
     bool limiter = true; // output peak limiter (OutputLimiter.h)
+    float makeupDb = kDefaultMakeupDb;
 };
 
 inline juce::File settingsFile()
@@ -38,12 +56,11 @@ inline MasterEqBand::Type typeFromName (const juce::String& name)
 
 inline const char* typeName (MasterEqBand::Type type) { return MasterEq::displayName (type); }
 
-inline State loadState()
+inline State loadState (const juce::File& file)
 {
     State state;
-    const auto file = settingsFile();
     if (! file.existsAsFile())
-        return state;
+        return state; // fresh install: the default makeup reference applies
 
     const auto xml = juce::XmlDocument::parse (file.loadFileAsString());
     if (xml == nullptr || ! xml->hasTagName ("MasterBus"))
@@ -51,6 +68,11 @@ inline State loadState()
 
     state.gainDb = juce::jlimit (-60.0f, 12.0f, (float) xml->getDoubleAttribute ("gainDb", 0.0));
     state.limiter = xml->getBoolAttribute ("limiter", true);
+    // A pre-makeup file keeps its old absolute output: no attribute means the
+    // saved gainDb alone is the whole reference (see State's migration rule).
+    state.makeupDb = xml->hasAttribute ("makeupDb")
+                         ? juce::jlimit (-24.0f, 24.0f, (float) xml->getDoubleAttribute ("makeupDb", 0.0))
+                         : 0.0f;
 
     for (auto* bandXml : xml->getChildIterator())
     {
@@ -70,11 +92,14 @@ inline State loadState()
     return state;
 }
 
-inline void saveState (const State& state)
+inline State loadState() { return loadState (settingsFile()); }
+
+inline void saveState (const State& state, const juce::File& file)
 {
     juce::XmlElement xml ("MasterBus");
     xml.setAttribute ("gainDb", juce::String (state.gainDb, 2));
     xml.setAttribute ("limiter", state.limiter);
+    xml.setAttribute ("makeupDb", juce::String (state.makeupDb, 2));
 
     for (const auto& band : state.bands)
     {
@@ -87,9 +112,10 @@ inline void saveState (const State& state)
         bandXml->setAttribute ("enabled", band.enabled);
     }
 
-    const auto file = settingsFile();
     file.getParentDirectory().createDirectory();
     file.replaceWithText (xml.toString());
 }
+
+inline void saveState (const State& state) { saveState (state, settingsFile()); }
 
 } // namespace openguitarmultifx::masterbus

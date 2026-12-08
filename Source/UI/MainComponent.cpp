@@ -374,6 +374,7 @@ MainComponent::MainComponent (bool hostedInPlugin)
     // monitoring chain the whole rig plays through, not a per-preset sound. See MasterBusSettings.h.
     {
         const auto master = masterbus::loadState();
+        audioEngine.setOutputMakeupDb (master.makeupDb);
         audioEngine.setMasterGainDb (master.gainDb);
         footerBar.setMasterGainDb (master.gainDb);
         audioEngine.setMasterEqBands (master.bands);
@@ -3727,7 +3728,8 @@ void MainComponent::timerCallback()
     // Debounced master-bus save: knob drags and node drags fire dozens of edits a second -- one write, ~500 ms
     // after the last change, is plenty for a file read once per launch.
     if (masterBusSaveCountdown > 0 && --masterBusSaveCountdown == 0)
-        masterbus::saveState ({ audioEngine.getMasterGainDb(), audioEngine.getMasterEqBands(), audioEngine.isOutputLimiterEnabled() });
+        masterbus::saveState ({ audioEngine.getMasterGainDb(), audioEngine.getMasterEqBands(), audioEngine.isOutputLimiterEnabled(),
+                                audioEngine.getOutputMakeupDb() });
 
     if (--ticksUntilDirtyCheck <= 0)
     {
