@@ -121,8 +121,14 @@ void LoudnessCompensation::buildSections (const Spec& spec, double sr, std::arra
     // amount: at amount == 0 the corner is 0 Hz and makeHighPass()
     // degenerates to identity, so the rumble guard ramps in and out with the
     // control instead of switching on/off.
-    const double rumbleHz = 50.0 * juce::jlimit (0.0f, 1.0f, spec.amount);
-    out[3].makeHighPass (sr, rumbleHz, 0.7071067811865476);
+    // At 0 Hz the RBJ high-pass is identity only on paper: its double pole sits ON the unit circle at z = 1 and
+    // rounding error integrates (twice) until the output blows up. So amount == 0 is an explicit pass-through, and
+    // any non-zero amount keeps the corner at >= 5 Hz (inaudible, poles safely inside the circle).
+    const float amount = juce::jlimit (0.0f, 1.0f, spec.amount);
+    if (amount <= 0.0f)
+        out[3].set (1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+    else
+        out[3].makeHighPass (sr, juce::jmax (5.0, 50.0 * (double) amount), 0.7071067811865476);
 }
 
 double LoudnessCompensation::specDbAt (const Spec& spec, double freqHz, double sr) noexcept
@@ -178,8 +184,7 @@ LoudnessCompensation::Spec LoudnessCompensation::fitSpec (float lowVolumeDb, dou
         s2[i] = std::sin (2.0 * w);
     }
 
-    auto sectionDb = [] (const Biquad& s, int i, const double (&c1)[points], const double (&s1)[points],
-                         const double (&c2)[points], const double (&s2)[points])
+    auto sectionDb = [&c1, &s1, &c2, &s2] (const Biquad& s, int i)
     {
         return sectionDbAtPoint (s, c1[i], s1[i], c2[i], s2[i]);
     };
@@ -195,7 +200,7 @@ LoudnessCompensation::Spec LoudnessCompensation::fitSpec (float lowVolumeDb, dou
         {
             double magDb = 0.0;
             for (const auto& s : sections)
-                magDb += sectionDb (s, i, c1, s1, c2, s2);
+                magDb += sectionDb (s, i);
             worst = std::max (worst, std::abs (magDb - target[i]));
         }
         return worst;
@@ -264,7 +269,7 @@ LoudnessCompensation::Spec LoudnessCompensation::fitSpec (float lowVolumeDb, dou
             {
                 double magDb = 0.0;
                 for (const auto& s : baseSections)
-                    magDb += sectionDb (s, i, c1, s1, c2, s2);
+                    magDb += sectionDb (s, i);
                 baseDb[i] = magDb;
             }
         }
@@ -281,7 +286,7 @@ LoudnessCompensation::Spec LoudnessCompensation::fitSpec (float lowVolumeDb, dou
                     double worst = 0.0;
                     for (int i = 0; i < points; ++i)
                     {
-                        const double magDb = baseDb[i] + sectionDb (peak, i, c1, s1, c2, s2);
+                        const double magDb = baseDb[i] + sectionDb (peak, i);
                         worst = std::max (worst, std::abs (magDb - target[i]));
                     }
 
@@ -348,7 +353,7 @@ LoudnessCompensation::Spec LoudnessCompensation::fitSpec (float lowVolumeDb, dou
         {
             double magDb = 0.0;
             for (const auto& s : sections)
-                magDb += sectionDb (s, i, c1, s1, c2, s2);
+                magDb += sectionDb (s, i);
             maxDb = std::max (maxDb, magDb);
         }
         if (maxDb <= 12.05)
@@ -377,11 +382,17 @@ void LoudnessCompensation::reset() noexcept
         for (auto& biquad : channelSections)
             biquad.reset();
 
-    // Re-arm smoothing from zero: the published Spec is picked up next block.
-    for (auto& smoother : smoothed)
-        smoother.reset (sampleRate > 0.0 ? sampleRate : 48000.0, 0.02);
-    for (auto& smoother : smoothed)
-        smoother.setCurrentAndTargetValue (0.0f);
+    // Re-arm smoothing from the NEUTRAL spec (gains 0, but valid corner frequencies and Q): starting every field at
+    // 0 built 0 Hz / Q 0 sections for the first ~20 ms after a prepare -- degenerate coefficients that silenced or
+    // blew up the output. The published Spec is picked up next block and ramps in from here.
+    const Spec neutral;
+    const std::array<float, 8> start { neutral.amount, neutral.lowGainDb, neutral.lowFreqHz, neutral.peakGainDb,
+                                       neutral.peakFreqHz, neutral.peakQ, neutral.highGainDb, neutral.highFreqHz };
+    for (size_t i = 0; i < smoothed.size(); ++i)
+    {
+        smoothed[i].reset (sampleRate > 0.0 ? sampleRate : 48000.0, 0.02);
+        smoothed[i].setCurrentAndTargetValue (start[i]);
+    }
 
     applied = nullptr;
     lastChannelMask = 0;
