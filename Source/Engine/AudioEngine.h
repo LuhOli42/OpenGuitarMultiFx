@@ -7,6 +7,7 @@
 #include "ClickCapture.h"
 
 #include "DeferredReclaimer.h"
+#include "MasterBusSettings.h"
 #include "MasterEq.h"
 #include "PitchDetector.h"
 #include "SignalGraph.h"
@@ -111,6 +112,18 @@ public:
                                 std::memory_order_relaxed);
     }
     float getMasterGainDb() const noexcept { return masterGainDb.load (std::memory_order_relaxed); }
+
+    /** Calibrated output makeup (dB), a fixed linear reference gain folded into the master gain before the OUT
+        meter/limiter/soft ceiling (see masterbus::kDefaultMakeupDb). It is a reference, not a second volume knob:
+        the master gain stays dB-relative-to-reference. Loaded once from master_bus.xml; set before start() in
+        practice, so no smoothing is needed. Control thread. */
+    void setOutputMakeupDb (float db) noexcept
+    {
+        outputMakeupDb.store (juce::jlimit (-24.0f, 24.0f, db), std::memory_order_relaxed);
+        outputMakeupLinear.store (juce::Decibels::decibelsToGain (outputMakeupDb.load (std::memory_order_relaxed)),
+                                  std::memory_order_relaxed);
+    }
+    float getOutputMakeupDb() const noexcept { return outputMakeupDb.load (std::memory_order_relaxed); }
 
     /** Output peak limiter (OutputLimiter.h): on by default, so a hot chain is turned down instead of clipped. */
     void setOutputLimiterEnabled (bool enabled) noexcept { limiterEnabled.store (enabled, std::memory_order_relaxed); }
@@ -299,6 +312,10 @@ private:
     std::atomic<bool> tunerActive { false }; // see setTunerActive()
     std::atomic<float> inputGainDb { 0.0f }, inputGainLinear { 1.0f }; // see setInputGainDb()
     std::atomic<float> masterGainDb { 0.0f }, masterGainLinear { 1.0f }; // see setMasterGainDb()
+    // see setOutputMakeupDb(); the ENGINE default is neutral (0 dB): only the standalone app applies the reference it
+    // loaded from master_bus.xml. Tests, offline renders and a plugin host (whose DAW owns gain staging) stay at unity.
+    std::atomic<float> outputMakeupDb { 0.0f };
+    std::atomic<float> outputMakeupLinear { 1.0f };
     // One per output pair (linked within a pair, independent across pairs): with rows routed to different pairs,
     // a peak on Out 1/2 must not duck Out 3/4.
     static constexpr int maxOutputPairs = 8;

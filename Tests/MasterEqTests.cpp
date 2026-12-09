@@ -180,14 +180,19 @@ public:
 
         beginTest ("settings round-trip: save/load preserves every band field");
         {
+            // A temp file, never settingsFile(): this box's real master_bus.xml belongs to the app,
+            // not to the test runner.
+            const auto file = juce::File::createTempFile ("ogmfx_masterbus_");
             masterbus::State state;
             state.gainDb = -3.5f;
+            state.makeupDb = 4.5f;
             state.bands = { band (MasterEqBand::Type::lowCut, 90, 0, 1, 24),
                             band (MasterEqBand::Type::peak, 750, 5.5f, 2.5f),
                             band (MasterEqBand::Type::highShelf, 9000, -4, 1.5f, 12, false) };
-            masterbus::saveState (state);
-            const auto loaded = masterbus::loadState();
+            masterbus::saveState (state, file);
+            const auto loaded = masterbus::loadState (file);
             expectWithinAbsoluteError ((double) loaded.gainDb, -3.5, 0.01);
+            expectWithinAbsoluteError ((double) loaded.makeupDb, 4.5, 0.01);
             expectEquals ((int) loaded.bands.size(), 3);
             if (loaded.bands.size() == 3)
             {
@@ -197,8 +202,36 @@ public:
                 expectWithinAbsoluteError ((double) loaded.bands[1].q, 2.5, 0.01);
                 expect (! loaded.bands[2].enabled);
             }
-            // Restore the pre-test state -- this file is the app's real settings on this box.
-            masterbus::saveState ({});
+            file.deleteFile();
+        }
+
+        beginTest ("master_bus.xml migration: pre-makeup files adopt the calibrated makeup, keeping their own settings");
+        {
+            // A file written before the makeup reference existed has no makeupDb attribute. It adopts the
+            // calibrated reference (the whole point is a healthier output level for existing users too) while its
+            // saved gainDb / limiter / bands are kept as they were.
+            auto oldFile = juce::File::createTempFile ("ogmfx_masterbus_old_");
+            oldFile.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                                     "\n"
+                                     "<MasterBus gainDb=\"-2.5\" limiter=\"1\"/>");
+            const auto oldState = masterbus::loadState (oldFile);
+            expectWithinAbsoluteError ((double) oldState.gainDb, -2.5, 0.01);
+            expectWithinAbsoluteError ((double) oldState.makeupDb, (double) masterbus::kDefaultMakeupDb, 0.001);
+            expect (oldState.limiter);
+            oldFile.deleteFile();
+
+            // A file that already carries makeupDb keeps exactly that value (a later retune of the default does not
+            // silently move a user who already adopted a reference).
+            auto newFile = juce::File::createTempFile ("ogmfx_masterbus_new_");
+            newFile.replaceWithText ("<MasterBus gainDb=\"0\" limiter=\"1\" makeupDb=\"2.00\"/>");
+            expectWithinAbsoluteError ((double) masterbus::loadState (newFile).makeupDb, 2.0, 0.001);
+            newFile.deleteFile();
+
+            // A missing file is the fresh-install case: the calibrated default applies.
+            auto missingFile = juce::File::createTempFile ("ogmfx_masterbus_missing_");
+            missingFile.deleteFile();
+            const auto freshState = masterbus::loadState (missingFile);
+            expectWithinAbsoluteError ((double) freshState.makeupDb, (double) masterbus::kDefaultMakeupDb, 0.001);
         }
     }
 };

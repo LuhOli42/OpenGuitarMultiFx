@@ -629,7 +629,8 @@ void AudioEngine::prepareStream (double rate, int bufferSize, int numInputs, int
     pitchDetector.prepare (devRate);
     masterEq.prepare (devRate, 2);
     masterGainSmooth.reset (devRate, 0.02); // ~20 ms ramp, see setMasterGainDb()
-    masterGainSmooth.setCurrentAndTargetValue (masterGainLinear.load (std::memory_order_relaxed));
+    masterGainSmooth.setCurrentAndTargetValue (masterGainLinear.load (std::memory_order_relaxed)
+                                               * outputMakeupLinear.load (std::memory_order_relaxed));
 
     // The graph that is already published was prepared for whatever rate the device ran at before (a rate change, a re-opened device);
     // the callback is not running yet, so preparing it here is safe. A processor whose rate did not change ignores the call.
@@ -735,7 +736,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // so the OUT meter below reads the level actually about to reach the device.
     masterEq.process (buffer, mask);
 
-    masterGainSmooth.setTargetValue (masterGainLinear.load (std::memory_order_relaxed));
+    // Total post-graph gain = master knob x calibrated output makeup (a fixed linear reference -- see
+    // setOutputMakeupDb). Folding the makeup into the master-gain factor keeps the smoothing path correct
+    // (the knob's own ramps still scale the constant reference) without a second per-sample multiply.
+    masterGainSmooth.setTargetValue (masterGainLinear.load (std::memory_order_relaxed)
+                                     * outputMakeupLinear.load (std::memory_order_relaxed));
     if (masterGainSmooth.isSmoothing())
     {
         for (int i = 0; i < numSamples; ++i)
@@ -747,7 +752,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     }
     else
     {
-        const float g = masterGainLinear.load (std::memory_order_relaxed);
+        const float g = masterGainLinear.load (std::memory_order_relaxed)
+                        * outputMakeupLinear.load (std::memory_order_relaxed);
         if (! juce::approximatelyEqual (g, 1.0f))
             buffer.applyGain (g);
     }
