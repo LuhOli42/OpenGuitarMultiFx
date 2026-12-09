@@ -93,10 +93,19 @@ private:
 
     static bool isZeroSpec (const Spec& spec) noexcept;
 
+    /** fitSpec with a per-step memo (control thread). A fit is ~13 ms on a desktop core, several times that on the
+        board, and the UI refits on every slider move; the slider steps 0.5 dB over 0..30, so each of the 61 steps
+        is fitted once per sample rate and dragging is free afterwards. Off-grid values are fitted directly. */
+    Spec cachedFit (float lowVolumeDb, double sampleRate);
+
     // Control-thread state.
     double sampleRate = 0.0;
     float lowVolumeDb = 0.0f;
     DeferredReclaimer<Spec> coeffSlot;
+    static constexpr int fitCacheSize = 61; // 0..30 dB in 0.5 dB steps
+    std::array<Spec, fitCacheSize> fitCache {};
+    std::array<bool, fitCacheSize> fitCached {};
+    double fitCacheRate = 0.0;
 
     // Audio-thread state.
     std::array<juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>, 8> smoothed;

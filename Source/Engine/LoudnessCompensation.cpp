@@ -370,7 +370,7 @@ void LoudnessCompensation::prepare (double newSampleRate, int numChannels) noexc
     juce::ignoreUnused (numChannels); // the mask-based process() needs no channel count
     sampleRate = newSampleRate;
 
-    auto spec = std::make_unique<Spec> (fitSpec (lowVolumeDb, newSampleRate));
+    auto spec = std::make_unique<Spec> (cachedFit (lowVolumeDb, newSampleRate));
     coeffSlot.publish (std::move (spec));
 
     reset();
@@ -398,6 +398,26 @@ void LoudnessCompensation::reset() noexcept
     lastChannelMask = 0;
 }
 
+LoudnessCompensation::Spec LoudnessCompensation::cachedFit (float x, double sr)
+{
+    const float clamped = juce::jlimit (0.0f, 30.0f, x);
+    const int index = juce::roundToInt (clamped * 2.0f);
+    if (std::abs (clamped * 2.0f - (float) index) > 1.0e-3f)
+        return fitSpec (clamped, sr); // off the slider grid (e.g. a hand-edited file): fit exactly, no memo
+
+    if (std::abs (sr - fitCacheRate) > 1.0e-6)
+    {
+        fitCached.fill (false);
+        fitCacheRate = sr;
+    }
+    if (! fitCached[(size_t) index])
+    {
+        fitCache[(size_t) index] = fitSpec (clamped, sr);
+        fitCached[(size_t) index] = true;
+    }
+    return fitCache[(size_t) index];
+}
+
 void LoudnessCompensation::setLowVolumeDb (float newLowVolumeDb)
 {
     newLowVolumeDb = juce::jlimit (0.0f, 30.0f, newLowVolumeDb);
@@ -409,7 +429,7 @@ void LoudnessCompensation::setLowVolumeDb (float newLowVolumeDb)
     // Before a device is open the fit still runs at 48 kHz; prepare() refits
     // at the device's real rate when the stream starts.
     const double sr = sampleRate > 0.0 ? sampleRate : 48000.0;
-    coeffSlot.publish (std::make_unique<Spec> (fitSpec (lowVolumeDb, sr)));
+    coeffSlot.publish (std::make_unique<Spec> (cachedFit (lowVolumeDb, sr)));
 }
 
 void LoudnessCompensation::process (juce::AudioBuffer<float>& buffer, uint32_t channelMask) noexcept
