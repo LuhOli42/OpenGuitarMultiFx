@@ -172,6 +172,7 @@ endif()
 # EffectRegistry's ordinary symbol references.
 set(OGMFX_CORE_SOURCES
   Source/EffectRegistry.cpp
+  Source/Engine/LoudnessCompensation.cpp
   Source/Engine/MasterEq.cpp
   Source/Engine/PitchDetector.cpp
   Source/Engine/SignalGraph.cpp

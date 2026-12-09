@@ -628,6 +628,7 @@ void AudioEngine::prepareStream (double rate, int bufferSize, int numInputs, int
     blockSize.store (bufferSize, std::memory_order_relaxed);
     pitchDetector.prepare (devRate);
     masterEq.prepare (devRate, 2);
+    loudnessComp.prepare (devRate, 2);
     masterGainSmooth.reset (devRate, 0.02); // ~20 ms ramp, see setMasterGainDb()
     masterGainSmooth.setCurrentAndTargetValue (masterGainLinear.load (std::memory_order_relaxed)
                                                * outputMakeupLinear.load (std::memory_order_relaxed));
@@ -732,9 +733,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     mask &= deviceMask;
     activeChannelMask = mask;
 
-    // Master section: the free-form EQ, then the output gain -- both post-graph,
-    // so the OUT meter below reads the level actually about to reach the device.
+    // Master section: the free-form EQ, then the low-volume loudness
+    // compensation, then the output gain -- all post-graph, so the OUT meter
+    // below reads the level actually about to reach the device.
     masterEq.process (buffer, mask);
+    loudnessComp.process (buffer, mask);
 
     // Total post-graph gain = master knob x calibrated output makeup (a fixed linear reference -- see
     // setOutputMakeupDb). Folding the makeup into the master-gain factor keeps the smoothing path correct
@@ -852,6 +855,7 @@ void AudioEngine::timerCallback()
     graphSlot.sweep();
     spillover.sweep();
     masterEq.sweep();
+    loudnessComp.sweep();
 
     // YIN's O(window x tauMax) pass, on the control thread where unbounded work is allowed -- see PitchDetector::analyse().
     if (tunerActive.load (std::memory_order_relaxed))

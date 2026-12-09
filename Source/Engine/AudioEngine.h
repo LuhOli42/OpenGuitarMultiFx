@@ -8,6 +8,7 @@
 
 #include "DeferredReclaimer.h"
 #include "MasterBusSettings.h"
+#include "LoudnessCompensation.h"
 #include "MasterEq.h"
 #include "PitchDetector.h"
 #include "SignalGraph.h"
@@ -163,6 +164,13 @@ public:
     void setMasterEqBands (const std::vector<MasterEqBand>& bands) { masterEq.setBands (bands); }
     const std::vector<MasterEqBand>& getMasterEqBands() const noexcept { return masterEq.getBands(); }
 
+    /** Low-volume loudness compensation amount, dB quieter than stage volume
+        (0..30, 0 = off). The fitted ISO 226:2003 curve lives in
+        LoudnessCompensation and runs after the master EQ, before master gain /
+        limiter / soft ceiling, on the same audible-channel mask. */
+    void setLowVolumeDb (float db) { loudnessComp.setLowVolumeDb (db); }
+    float getLowVolumeDb() const noexcept { return loudnessComp.getLowVolumeDb(); }
+
     juce::AudioDeviceManager& getDeviceManager() noexcept { return deviceManager; }
 
     // -- Hosted mode (the VST3/AU plugin) --------------------------------
@@ -279,6 +287,7 @@ private:
     DeferredReclaimer<SignalGraph> graphSlot;
     Spillover spillover;
     MasterEq masterEq;
+    LoudnessCompensation loudnessComp;
 
     std::atomic<double> sampleRate { 0.0 };
     std::atomic<int> blockSize { 0 };

@@ -51,6 +51,29 @@ MasterEqDialog::MasterEqDialog()
         if (onLimiterToggled) onLimiterToggled (limiterButton.selected);
     };
 
+    addAndMakeVisible (lowVolumeLabel);
+    lowVolumeLabel.setText ("LOW VOLUME", juce::dontSendNotification);
+    lowVolumeLabel.setFont (juce::Font (12.0f, juce::Font::bold));
+    lowVolumeLabel.setJustificationType (juce::Justification::centredLeft);
+
+    addAndMakeVisible (lowVolumeSlider);
+    lowVolumeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    lowVolumeSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 90, touch::minTapTarget);
+    lowVolumeSlider.getProperties().set ("masterEqTrackGap", true);
+    lowVolumeSlider.setRange (0.0, 30.0, 0.5);
+    lowVolumeSlider.setSkewFactor (1.0);
+    lowVolumeSlider.setValue (0.0, juce::dontSendNotification);
+    lowVolumeSlider.setTooltip ("dB quieter than stage volume (0 = off)");
+    lowVolumeSlider.onValueChange = [this]
+    {
+        if (onLowVolumeChanged) onLowVolumeChanged ((float) lowVolumeSlider.getValue());
+    };
+
+    addAndMakeVisible (lowVolumeHintLabel);
+    lowVolumeHintLabel.setText ("dB quieter than stage volume (0 = off)", juce::dontSendNotification);
+    lowVolumeHintLabel.setFont (juce::Font (13.0f));
+    lowVolumeHintLabel.setJustificationType (juce::Justification::centredRight);
+
     addAndMakeVisible (clearButton);
     clearButton.onClick = [this]
     {
@@ -323,16 +346,29 @@ void MasterEqDialog::setLimiterEnabled (bool enabled)
     limiterButton.repaint();
 }
 
+void MasterEqDialog::setLowVolumeDb (float db)
+{
+    lowVolumeSlider.setValue (juce::jlimit (0.0, 30.0, (double) db), juce::dontSendNotification);
+}
+
 void MasterEqDialog::resized()
 {
     auto area = getLocalBounds().reduced (22, 22);
 
-    auto top = area.removeFromTop (76);
-    closeButton.setBounds (top.removeFromRight (52).withSizeKeepingCentre (52, 52));
-    clearButton.setBounds (top.removeFromRight (12 + 96).withSizeKeepingCentre (96, 48));
-    limiterButton.setBounds (top.removeFromRight (12 + 120).withSizeKeepingCentre (120, 48));
-    titleLabel.setBounds (top.removeFromLeft (260));
-    hintLabel.setBounds (top.removeFromLeft (top.getWidth()).withTrimmedTop (28).withHeight (20));
+    auto top = area.removeFromTop (112);
+    auto titleRow = top.removeFromTop (64);
+    closeButton.setBounds (titleRow.removeFromRight (52).withSizeKeepingCentre (52, 52));
+    clearButton.setBounds (titleRow.removeFromRight (12 + 96).withSizeKeepingCentre (96, 48));
+    limiterButton.setBounds (titleRow.removeFromRight (12 + 120).withSizeKeepingCentre (120, 48));
+    titleLabel.setBounds (titleRow.removeFromLeft (260));
+    hintLabel.setBounds (titleRow.withTrimmedTop (28).withHeight (20));
+
+    auto lowRow = top.removeFromTop (48);
+    lowVolumeLabel.setBounds (lowRow.removeFromLeft (120));
+    lowRow.removeFromLeft (8);
+    lowVolumeHintLabel.setBounds (lowRow.removeFromRight (330));
+    lowRow.removeFromRight (8);
+    lowVolumeSlider.setBounds (lowRow);
 
     area.removeFromTop (10);
     constexpr int stripHeight = 112;
@@ -385,7 +421,7 @@ void MasterEqDialog::resized()
 void MasterEqDialog::paint (juce::Graphics& g)
 {
     overlaychrome::paintCardBackground (g, getLocalBounds().toFloat());
-    overlaychrome::drawHeaderDivider (g, juce::Rectangle<float> (0.0f, 0.0f, (float) getWidth(), 76.0f));
+    overlaychrome::drawHeaderDivider (g, juce::Rectangle<float> (0.0f, 0.0f, (float) getWidth(), 112.0f));
     paintGraph (g, graphArea);
     if (selectedBand >= 0 && selectedBand < (int) bands.size())
     {
@@ -401,7 +437,7 @@ void MasterEqDialog::lookAndFeelChanged()
 {
     juce::Component::lookAndFeelChanged();
     const auto& t = theme::current();
-    for (auto* label : { &freqLabel, &gainLabel, &qLabel })
+    for (auto* label : { &freqLabel, &gainLabel, &qLabel, &lowVolumeLabel, &lowVolumeHintLabel })
         label->setColour (juce::Label::textColourId, t.textMuted);
     selectedLabel.setColour (juce::Label::textColourId, t.text);
 }

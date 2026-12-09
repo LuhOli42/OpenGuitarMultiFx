@@ -384,6 +384,7 @@ MainComponent::MainComponent (bool hostedInPlugin)
         footerBar.setMasterGainDb (master.gainDb);
         audioEngine.setMasterEqBands (master.bands);
         audioEngine.setOutputLimiterEnabled (master.limiter);
+        audioEngine.setLowVolumeDb (master.lowVolumeDb);
     }
     // The two fast cores of the board's A733 (Platform.h): elsewhere both stay off whatever an old file says.
     audioEngine.setSendMode (platform::hasBoardSettings && sendModeFile().existsAsFile()
@@ -1701,6 +1702,12 @@ void MainComponent::showMasterEq()
     dialog->onLimiterToggled = [this] (bool enabled)
     {
         audioEngine.setOutputLimiterEnabled (enabled);
+        masterBusSaveCountdown = 10;
+    };
+    dialog->setLowVolumeDb (audioEngine.getLowVolumeDb());
+    dialog->onLowVolumeChanged = [this] (float db)
+    {
+        audioEngine.setLowVolumeDb (db);
         masterBusSaveCountdown = 10;
     };
     dialog->onBandsChanged = [this] (const std::vector<MasterEqBand>& bands)
@@ -3734,7 +3741,7 @@ void MainComponent::timerCallback()
     // after the last change, is plenty for a file read once per launch.
     if (masterBusSaveCountdown > 0 && --masterBusSaveCountdown == 0)
         masterbus::saveState ({ audioEngine.getMasterGainDb(), audioEngine.getMasterEqBands(), audioEngine.isOutputLimiterEnabled(),
-                                savedOutputMakeupDb });
+                                savedOutputMakeupDb, audioEngine.getLowVolumeDb() });
 
     if (--ticksUntilDirtyCheck <= 0)
     {
