@@ -277,6 +277,7 @@ set(OGMFX_CORE_SOURCES
   Source/Effects/NAMProcessor.cpp
   Source/Effects/IRLoaderProcessor.cpp
   Source/Effects/DynamicCabProcessor.cpp
+  Source/Effects/AmpInTheRoomProcessor.cpp
   Source/Effects/DelayProcessor.cpp
   Source/Effects/TapeDelayProcessor.cpp
   Source/Effects/PingPongDelayProcessor.cpp

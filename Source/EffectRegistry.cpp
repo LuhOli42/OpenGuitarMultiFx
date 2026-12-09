@@ -6,6 +6,7 @@
 #include "Effects/NoiseGates/GateProcessor.h"
 #include "Effects/IRLoaderProcessor.h"
 #include "Effects/DynamicCabProcessor.h"
+#include "Effects/AmpInTheRoomProcessor.h"
 #include "Effects/NAMProcessor.h"
 #include "Effects/OversampledEffect.h"
 #include <atomic>
@@ -698,6 +699,11 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // (two convolutions + a crossfade), not two separate features. See
     // DynamicCabProcessor.h.
     registry.registerType ("DynamicCab", EffectRegistry::Category::cabs, [] { return std::make_unique<DynamicCabProcessor>(); });
+
+    // Early reflections only -- the cab's missing near field in a room, not
+    // a reverb tail. Registered under Cabs (not Reverb) because it belongs
+    // right after a cab/amp+cab and the Reverb tab is the long-tail spaces.
+    registry.registerType ("AmpInTheRoom", EffectRegistry::Category::cabs, [] { return std::make_unique<AmpInTheRoomProcessor>(); });
 
     // Phase 2: Delay + Reverb. Working through the icon sheet's named
     // variants one at a time -- each remaining Delay/Reverb glyph stays
