@@ -83,6 +83,9 @@ public:
     long long debugSanityRejects() const noexcept { return sanityRejects; }
     double debugWorstSaneVolts() const noexcept { return worstSaneVolts; }
     int debugRecoveries() const noexcept { return recoveries; }
+    /** Failed preamp solves and the worst per-sample Newton count, channel 0 (E02.2). */
+    long long debugFailedSamples() const noexcept { return channels[0].pre.getFailedSamples(); }
+    int debugWorstIterations() const noexcept { return channels[0].pre.getWorstSampleIterations(); }
     bool debugLastSampleOk() const noexcept { return lastSampleOk; }
     void debugSetResistiveLoad (double ohms);
     void debugSetFeedbackResistance (double ohms);

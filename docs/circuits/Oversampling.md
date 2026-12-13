@@ -133,3 +133,22 @@ The -40 dB bar decided which eco orders could drop a step and which needed a red
 Octavia -36.1 / -40.8 / -40.9, Green Ringer -35.3 / -56.4 / -61.9, Super-Fuzz -12.5 / -20.7 / -28.3, Tone Machine -14.1 / -21.7 / -29.1
 (1x / 2x / 4x, knobs 0.7). Tiers 2x/2x/4x (Octavia, Green Ringer) and 2x/4x/8x (Super-Fuzz, Tone Machine); details and CPU in
 [OctaveFuzzes.md](OctaveFuzzes.md).
+
+## High-gain amps: where the inharmonic content comes from (2026-12-13, E02)
+
+`Tests/AliasStageProbe.cpp` (`ALIAS_STAGES=1`, `=peaks` adds the inharmonic peak frequency, `=fails` lists the ENGL
+preamp's failing samples; `PROBE_SR` runs the bare processor at 96/192 kHz, `PROBE_THETA` overrides the netlists'
+default integration rule) measures the AmpAliasSurvey quantity at every internal node, audible band only (20 Hz -
+20 kHz), max drive, no oversampling. Speaker node, 1318 Hz at 0.3 V, by processor rate:
+
+| amp | 48 kHz | 96 kHz | 192 kHz | reading |
+|---|---|---|---|---|
+| Diezel | -14 | -30 | -46 | genuine aliasing, folded in the preamp stages; 2x fixes most of it (CPU 11 % -> 21 %) |
+| Mark IIC+ | -18 | -16 | -30 | NOT aliasing: v2b/v3a stay put at 2x; the inharmonic peak sits at f0 +- ~540 Hz -- a self-oscillation of the preamp model (the +-102 Hz sidebands of the 2026-12-08 survey are the same family) |
+| ENGL Powerball | -0.1 | -1.1 | -35 | preamp netlist (`pre`) fails 3-6 % of samples (400-iteration cap) in bursts of four -> `recover()` -> a periodic step heard as a 100-170 Hz "oscillation"; theta 0.6 / 0.75 / 0.9 / 1.0 does not change it |
+| Bogner Uberschall | -0.0 | -0.9 | -38 | same as the ENGL at 0.3 V; theta >= 0.75 removes the failures but the preamp stays chaotic (-7 dB from the first stage) |
+
+The behavioural power stage is not the source in any of them (the speaker is cleaner than the preamp follower), so
+ADAA on the power knee would not help these four. The triode model's derivatives were checked
+(`Tests/TubeModelJacobianTests.cpp`: analytic vs finite differences <= 1e-6, no table/formula seam), so the solver is
+fed consistent Jacobians. Solver health per block: `NodalCircuit::getFailedSamples()` / `getWorstSampleIterations()`.

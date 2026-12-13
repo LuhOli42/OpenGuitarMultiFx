@@ -139,6 +139,8 @@ target_sources(OpenGuitarMultiFx_Tests PRIVATE
   AmpPanelPageTests.cpp
   UndoHistoryTests.cpp
   AmpSwitchLevelSurvey.cpp
+  AliasStageProbe.cpp
+  TubeModelJacobianTests.cpp
   CrunchGainSurvey.cpp
   AmpVoicingBench.cpp
   RePrepareTransparencyTests.cpp
