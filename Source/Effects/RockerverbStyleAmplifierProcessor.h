@@ -55,6 +55,7 @@ public:
     static constexpr double bmGain0 = 8.5;
     static constexpr double bmYmax = 0.20;
     static constexpr double bmKneeN = 6.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     // The removed phase inverter / power tubes / output transformer / speaker / feedback loop have their OWN
     // frequency response beyond the tone stack. The earlier one-pole shelf (bmShelfHz/bmShelfHfGain) was
     // calibrated only up to 1.65 kHz and wrongly kept falling: this amp's own full reference netlist measures
@@ -161,6 +162,7 @@ private:
         // reducedOrder behavioural power stage state (see behavioralPowerStage()); bmRail is set to the real
         // nominal rail in prepare(). The two quads are the fitted sections' direct-form-I histories.
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
         double bmAX1 = 0.0, bmAX2 = 0.0, bmAY1 = 0.0, bmAY2 = 0.0;
         double bmBX1 = 0.0, bmBX2 = 0.0, bmBY1 = 0.0, bmBY2 = 0.0;

@@ -78,6 +78,7 @@ public:
     static constexpr double bmGain0 = 9.5;   // closed-loop small-signal gain, toneStackOut -> speaker, at the nominal rail
     static constexpr double bmYmax = 0.1584;  // peak output as a fraction of the (possibly sagged) rail, at full saturation
     static constexpr double bmKneeN = 1.5;   // knee sharpness of the saturating curve (fitted, see the .cpp)
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     // The removed phase inverter / power tubes / output transformer / feedback loop have their OWN frequency response
     // beyond the tone stack (Miller capacitances, OT bandwidth, the loop's own frequency-dependent gain). The earlier
     // one-pole shelf fit (bmShelfHz/bmShelfHfGain) was calibrated only up to 1.65 kHz and wrongly kept falling: the
@@ -172,6 +173,7 @@ private:
         // reducedOrder only: behavioural power stage state (see behavioralPowerStage()); bmRail is set to the real
         // nominal rail in prepare(). The four pairs are the two fitted biquads' direct-form-I histories.
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
         double bmBaseX1 = 0.0, bmBaseX2 = 0.0, bmBaseY1 = 0.0, bmBaseY2 = 0.0;
         double bmHpX1 = 0.0, bmHpX2 = 0.0, bmHpY1 = 0.0, bmHpY2 = 0.0;

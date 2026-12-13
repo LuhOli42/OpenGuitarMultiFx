@@ -3,6 +3,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -536,13 +537,28 @@ double AC30StyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double to
 
     const double k = ch.bmRail * bmYmax / bmGain0;
     const double shift = 0.6 * (bias - 0.5) * k;
-    const auto sat = [k, rail = ch.bmRail] (double xx)
+    // E02.1: first-order ADAA on the static knee (KneeAdaa.h, measured on the Mark IIC+ pilot:
+    // docs/circuits/Oversampling.md); kneeAdaa = false keeps the direct curve for A/B tests
+    double kneeOut;
+    if (kneeAdaa)
     {
-        const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
-        const double yx = bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN);
-        return std::copysign (yx * rail, xx);
-    };
-    const double raw = sat (toneVoltage + shift) - sat (shift);
+        const auto& table = tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>();
+        const double invK = 1.0 / juce::jmax (1.0e-9, k);
+        const double u = (toneVoltage + shift) * invK;
+        kneeOut = (table.step (ch.bmPrevU, u) - table.value (shift * invK)) * bmYmax * ch.bmRail;
+        ch.bmPrevU = u;
+    }
+    else
+    {
+        const auto sat = [k, rail = ch.bmRail] (double xx)
+        {
+            const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
+            const double yx = bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN);
+            return std::copysign (yx * rail, xx);
+        };
+        kneeOut = sat (toneVoltage + shift) - sat (shift);
+    }
+    const double raw = kneeOut;
 
     const double shelfCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmShelfHz / juce::jmax (1.0, sampleRate));
     ch.bmToneState += shelfCoeff * (raw - ch.bmToneState);
@@ -590,6 +606,7 @@ void AC30StyleAmplifierProcessor::prepare (double newSampleRate, int, int)
     if (juce::exactlyEqual (sampleRate, newSampleRate) && sampleRate > 0.0)
         return;
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     for (auto& ch : channels)
     {
@@ -661,6 +678,7 @@ void AC30StyleAmplifierProcessor::prepare (double newSampleRate, int, int)
         ch.failStreak = 0;
         ch.bmRail = railPlatesNominal;
         ch.bmEnvelope = 0.0;
+        ch.bmPrevU = 0.0;
         ch.bmOutput = 0.0;
         ch.bmToneState = 0.0;
         ch.mx1 = ch.mx2 = ch.my1 = ch.my2 = 0.0;

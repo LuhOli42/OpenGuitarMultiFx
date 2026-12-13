@@ -54,6 +54,7 @@ public:
     // Softer than the shared fitted 6.0: at hot gain the knee's high-order harmonics flooded the
     // 8-20 kHz band past this amp's own full-netlist level (Oct-11 audit fizz regression).
     static constexpr double bmKneeN = 4.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     // Fitted against this amp's own full netlist (AmpFullVsReducedConsistency, rms 0.03 and 0.40): the knee and
     // filters stand for C49 -> PI -> 4x 6L6 -> OT with the Presence/Resonance NFB. Resonant high-pass LF bump at
     // ~80 Hz, a zero/pole top section (2 kHz / 6.5 kHz), a 12 kHz notch, a one-pole low cut at bmCutHz.
@@ -132,6 +133,7 @@ private:
 
         // reducedOrder behavioural power stage state
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
         double bmAX1 = 0.0, bmAX2 = 0.0, bmAY1 = 0.0, bmAY2 = 0.0;
         double bmBX1 = 0.0, bmBX2 = 0.0, bmBY1 = 0.0, bmBY2 = 0.0;

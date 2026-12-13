@@ -70,6 +70,7 @@ public:
     static constexpr double bmGain0 = 62.5;  // closed-loop small-signal gain, pMix -> speaker, at the nominal rail (TR_POWERCAL)
     static constexpr double bmYmax = 0.096;  // peak output as a fraction of the (possibly sagged) rail, at full saturation
     static constexpr double bmKneeN = 6.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 90.0;
     static constexpr double bmShelfHfGain = 0.7;
     // Real push-pull output stages never clip exactly symmetrically at centre bias (uneven
@@ -133,6 +134,7 @@ private:
         double vScreen = 458.0;
 
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0, bmDcState = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
 
         // supply

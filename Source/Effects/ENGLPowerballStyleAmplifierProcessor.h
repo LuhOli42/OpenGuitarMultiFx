@@ -59,6 +59,7 @@ public:
     static constexpr double bmGain0 = 20.0;
     static constexpr double bmYmax = 0.17;
     static constexpr double bmKneeN = 4.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmBumpHz = 80.0, bmBumpQp = 2.0, bmBumpQz = 0.9;
     static constexpr double bmCutHz = 30.0;
     static constexpr double bmTopZHz = 3000.0, bmTopPHz = 6000.0, bmTopQp = 1.0;
@@ -139,6 +140,7 @@ private:
         double vScreen = 460.0;
 
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail;
         double bmAX1 = 0.0, bmAX2 = 0.0, bmAY1 = 0.0, bmAY2 = 0.0;
         double bmBX1 = 0.0, bmBX2 = 0.0, bmBY1 = 0.0, bmBY2 = 0.0;

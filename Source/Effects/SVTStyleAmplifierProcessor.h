@@ -57,6 +57,7 @@ public:
     static constexpr double bmGain0 = 1.1;       // closed-loop gain, cin -> speaker volts, at the nominal rail (SVT_POWERCAL)
     static constexpr double bmYmax = 0.052;      // peak output as a fraction of the (possibly sagged) rail at full drive
     static constexpr double bmKneeN = 6.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 70.0;    // speaker-magnetics low-shelf pole
     static constexpr double bmShelfHfGain = 1.0;
     static constexpr double bmAsym = 0.0;       // push-pull clip asymmetry, envelope-scaled (PowerStageAsymBench fit)
@@ -134,6 +135,7 @@ private:
         // tone/dc filters that shape it.
         NodalCircuit::Node wTone = 0; ///< survives in the reduced path -- the PI coupling cap's input node.
         double bmRail = 0.0;      // latest sag-managed plate-rail estimate, volts
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         double bmEnvelope = 0.0;  // |input| follower, volts
         double bmInState = 0.0;   // input coupling-cap (DC blocker on the drive) state
         double bmOutput = 0.0;

@@ -161,7 +161,25 @@ fed consistent Jacobians. Solver health per block: `NodalCircuit::getFailedSampl
   max drive, 1x: 1 mV in at 330 / 1318 Hz -68.5 / -27.0 -> -90.7 / -49.7 dB (the power stage is now as clean as the
   preamp); 0.1-0.3 V in -18..-25 -> -19..-28 dB (the preamp's own folding dominates there). Full-vs-reduced: level
   unchanged, treble band 0.06 dB lower; CPU unchanged within noise (12.9 -> 12.5-12.9 %). Guarded by
-  `Tests/KneeAdaaTests.cpp`. Twelve more amps use the identical knee code (AC15, AC30, Deluxe, 5150, ENGL, JCM800,
-  SLO-100, SVT, Twin, Rockerverb, Super-Sonic, Super Lead); fourteen use variants.
+  `Tests/KneeAdaaTests.cpp`.
+- **Power-knee ADAA, rolled out** to the twelve amps with the identical knee code (flag `kneeAdaa` on each). AmpAliasSurvey,
+  eco (1x), max drive, inharmonic dB at 330 / 1318 Hz, before -> after:
+
+  | amp | 330 Hz | 1318 Hz |
+  |---|---|---|
+  | AC30 | -103.6 -> -107.8 | **-36.0 -> -60.9** |
+  | JCM800 | -119.6 -> -119.6 | **-46.6 -> -57.9** |
+  | Super-Sonic | -75.6 -> -75.6 | **-43.7 -> -54.4** |
+  | Super Lead | **-80.3 -> -95.7** | -44.2 -> -46.7 |
+  | SLO-100 | -30.2 -> -36.4 | -24.3 -> -28.0 |
+  | AC15 | -98.4 -> -102.8 | -39.1 -> -43.3 |
+  | Rockerverb | -29.8 -> -30.9 | -23.3 -> -23.6 |
+  | 5150 | -24.4 -> -25.1 | -15.9 -> -16.6 |
+  | ENGL | -28.2 -> -29.4 | -0.3 -> -0.3 (solver failures dominate, see above) |
+  | SVT / Twin / Deluxe | unchanged | -53.9 -> -54.3 / -57.2 -> -57.3 / -76.6 -> -76.7 |
+
+  No amp got worse. Full-vs-reduced stays within every locked bound except the AC15's band (2.19 dB vs 2.0), which fails
+  identically with the knee's ADAA off (2.187 vs 2.186) -- a pre-existing failure (E01). Fourteen amps use knee variants
+  (Bogner, Diezel, Jim Kelley, Trainwreck, ...): not converted yet.
 - **Diezel 1x / 2x / 2x** (eco / normal / high; was 1x / 1x / 2x): 1318 Hz max drive -22.2 -> -35.8 dB at normal. Eco stays
   1x (user's choice: 2x costs 11 -> 21 % of a core).

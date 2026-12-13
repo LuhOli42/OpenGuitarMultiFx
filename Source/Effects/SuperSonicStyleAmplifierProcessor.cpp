@@ -1,4 +1,5 @@
 #include "SuperSonicStyleAmplifierProcessor.h"
+#include "KneeAdaa.h"
 #include "IconKit.h"
 #include "PotTaper.h"
 
@@ -707,12 +708,27 @@ double SuperSonicStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, dou
     const double k = ch.bmRail * bmYmax / bmGain0;
     const double envScale = juce::jlimit (0.0, 1.0, ch.bmEnvelope / juce::jmax (1.0e-9, k));
     const double shift = (bmAsym * envScale + 0.6 * (bias - 0.5)) * k;
-    const auto sat = [k, rail = ch.bmRail] (double xx)
+    // E02.1: first-order ADAA on the static knee (KneeAdaa.h, measured on the Mark IIC+ pilot:
+    // docs/circuits/Oversampling.md); kneeAdaa = false keeps the direct curve for A/B tests
+    double kneeOut;
+    if (kneeAdaa)
     {
-        const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
-        return std::copysign (bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN) * rail, xx);
-    };
-    const double raw = juce::jlimit (-ch.bmRail * bmYmax, ch.bmRail * bmYmax, sat (drive + shift) - sat (shift));
+        const auto& table = tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>();
+        const double invK = 1.0 / juce::jmax (1.0e-9, k);
+        const double u = (drive + shift) * invK;
+        kneeOut = (table.step (ch.bmPrevU, u) - table.value (shift * invK)) * bmYmax * ch.bmRail;
+        ch.bmPrevU = u;
+    }
+    else
+    {
+        const auto sat = [k, rail = ch.bmRail] (double xx)
+        {
+            const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
+            return std::copysign (bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN) * rail, xx);
+        };
+        kneeOut = sat (drive + shift) - sat (shift);
+    }
+    const double raw = juce::jlimit (-ch.bmRail * bmYmax, ch.bmRail * bmYmax, kneeOut);
     ch.bmDcState += (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmDcHz / juce::jmax (1.0, sampleRate))) * (raw - ch.bmDcState);
     const double blocked = raw - ch.bmDcState;
     ch.bmToneState += (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmShelfHz / juce::jmax (1.0, sampleRate))) * (blocked - ch.bmToneState);
@@ -781,6 +797,7 @@ void SuperSonicStyleAmplifierProcessor::prepare (double newSampleRate, int maxBl
     if (juce::exactlyEqual (sampleRate, newSampleRate) && sampleRate > 0.0 && maxBlockSize <= maxBlock)
         return;
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
     maxBlock = juce::jmax (maxBlock, maxBlockSize);
 
     spring.prepare (newSampleRate, maxBlock, 2);
@@ -882,6 +899,7 @@ void SuperSonicStyleAmplifierProcessor::prepare (double newSampleRate, int maxBl
         ch.power.saveDynamicState (ch.powerRest);
         ch.supply.saveDynamicState (ch.supplyRest);
         ch.bmRail = sagRail (0.0);
+        ch.bmPrevU = 0.0;
         ch.piCoupling.prepare (newSampleRate, 0.01e-6, 1.0e6, ch.preC.voltage (ch.cPampIn));
     }
 

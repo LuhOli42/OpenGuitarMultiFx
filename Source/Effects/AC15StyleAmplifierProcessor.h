@@ -60,6 +60,7 @@ public:
     static constexpr double bmLevelTrim = 0.72;
     static constexpr double bmYmax = 0.10;
     static constexpr double bmKneeN = 1.9;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 120.0;
     static constexpr double bmShelfHfGain = 0.95;
 
@@ -112,6 +113,7 @@ private:
         double vScreenPower = 280.0;
 
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
 
         // supply: rectifier -> choke -> main B+ (sA), decoupled preamp tap (sB)

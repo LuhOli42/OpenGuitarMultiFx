@@ -65,6 +65,7 @@ public:
     // shelf 0.6 -> 0.7 on 2026-11-02 with 2x oversampling: at full Volume the hard knee turned the 20 V+ tone-stack
     // signal into a stepped square (-31 dB inharmonic at 330 Hz, the user's "failing fuzz").
     static constexpr double bmKneeN = 2.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 120.0;
     static constexpr double bmShelfHfGain = 0.7;
     static constexpr double bmLevelTrim = 0.30;
@@ -114,6 +115,7 @@ private:
                            wGridA = 0, wGridB = 0, wPP1 = 0, wPP2 = 0, wCathodeBias = 0;
 
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
 
         double mx1 = 0.0, mx2 = 0.0, my1 = 0.0, my2 = 0.0; // mid-cut biquad state (reducedOrder)
         // reducedOrder's Cut LPF approximation: per-channel state -- a single processor member leaked
