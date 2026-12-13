@@ -91,6 +91,7 @@ public:
         const auto& c = channels[0];
         return block == 0 ? c.pre.getFailedSamples() : (block == 1 ? c.tone.getFailedSamples() : c.post.getFailedSamples());
     }
+    long long debugBranchRescues() const noexcept { return channels[0].pre.getBranchRestartRescues(); }
     int debugWorstIterations (int block) const noexcept
     {
         const auto& c = channels[0];

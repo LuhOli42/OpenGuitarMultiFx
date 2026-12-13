@@ -439,3 +439,37 @@ Super Lead's own remaining worst-block spikes. **Superseded for the Super Lead**
 see `docs/circuits/SuperLead1959.md`'s "Reduced-order (behavioural) power stage" section. This 300-ceiling fix stays load-bearing for every OTHER processor on this solver (and for the Super Lead's
 own reference/non-default netlist), and is the right first move before reaching for a behavioural replacement -- it is cheap, evidence-based, and has zero fidelity cost, whereas a behavioural
 power stage is a real, user-approved exception to circuit fidelity and should only be reached for once a genuine worst-case block spike remains after this kind of solver-level fix.
+
+## Tube switching across one sample: branch restart (E02.2, 2026-12-13)
+
+**Symptom.** ENGL Powerball and Bogner Uberschall at max drive, 1318 Hz: the preamp block (`pre`, three or four
+triodes) failed 3-6 % of its samples, in bursts of four, each burst ending in the amp's `recover()` -- a periodic step
+heard as a 100-170 Hz "oscillation" (AmpAliasSurvey: -0.3 dB inharmonic, i.e. the output was mostly not the note).
+Same at 96 kHz; clean at 192 kHz. Integration theta 0.6 / 0.75 / 0.9 / 1.0 did not change it.
+
+**Diagnosis** (`NodalCircuit::FailureTrace`, `ALIAS_STAGES=fails` in `Tests/AliasStageProbe.cpp`). The failing port was
+always the plate of the third or fourth triode. Its linear response asked for +117 V of grid while the previous
+sample's state had it at -1.7 V, near cut-off: the stage has to cross from cut-off to grid conduction within one 48 kHz
+sample. Every Newton start near the old state (modes 0, 1, 2) stayed on the cut-off side, residual ~40 V on the plate
+equation, pre-limit steps of tens of kV (near-singular Jacobian), stalling at the 200-iteration progress check.
+
+**Tried and removed.** SPICE-style source stepping from the converged state (u0start = uState + K i(uState), which needs
+nothing stored): with 8, 32, 64 or 128 sub-steps it walks 63/64 of the way and then fails -- the root branch it follows
+ends (a fold), so no continuation from the old state can reach the root. Adding the 12AX7's Cgk / Cpk did not change it.
+
+**Fix.** `restartOnConductingBranch()`: after the predicted start fails, restart Newton with every strongly driven triode
+(|u0 vgk| > 5 V) on the far side of its edge -- vgk +1 V and the plate pulled to <= 100 V where the grid would conduct,
+the linear response (no current) where it would be cut off. Same equations, same sample; only the start changes. It runs
+before modes 1 / 2, because when they are the ones to "converge" here they land on spurious roots:
+
+| 1318 Hz, max drive | failures | speaker inharmonic | worst Newton iterations / sample |
+|---|---|---|---|
+| ENGL 0.1 V, before | 2.8 % (443 recoveries) | -0.3 dB | 400 |
+| ENGL 0.1 V, restart after modes 1/2 | 0 | -11.0 dB | 446 |
+| ENGL 0.1 V, restart after mode 0 (shipped) | 0 | **-22.8 dB** | **161** |
+| ENGL 0.3 V | 5.7 % -> 0 | -0.1 -> -22.4 dB | 400 -> 152 |
+| Bogner 0.3 V | 5.2 % -> 0 | -0.0 -> -25.6 dB | 400 -> 149 |
+
+Knobs (static, for A/B): `NodalCircuit::branchRestartIterations` (60; 0 = the solver exactly as before),
+`branchGridDriveV`, `branchSaturatedPlateV`. Counters: `getBranchRestartAttempts()` / `getBranchRestartRescues()`, plus
+`getFailedSamples()` / `getWorstSampleIterations()`. The whole test binary runs with it off under `OGMFX_BRANCH_RESTART=0`.

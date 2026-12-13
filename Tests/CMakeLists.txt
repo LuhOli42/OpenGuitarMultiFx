@@ -142,6 +142,7 @@ target_sources(OpenGuitarMultiFx_Tests PRIVATE
   AliasStageProbe.cpp
   TubeModelJacobianTests.cpp
   KneeAdaaTests.cpp
+  SolverBranchRestartTests.cpp
   CrunchGainSurvey.cpp
   AmpVoicingBench.cpp
   RePrepareTransparencyTests.cpp

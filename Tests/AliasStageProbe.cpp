@@ -141,6 +141,10 @@ public:
     {
         if (juce::SystemStats::getEnvironmentVariable ("ALIAS_STAGES", {}).isEmpty())
             return;
+        // PROBE_BRANCH=<iterations>: NodalCircuit's branch-restart fallback budget (0 = off) for A/B runs
+        const auto branchEnv = juce::SystemStats::getEnvironmentVariable ("PROBE_BRANCH", {});
+        const juce::ScopedValueSetter<int> branchIt (NodalCircuit::branchRestartIterations,
+                                                     branchEnv.isNotEmpty() ? branchEnv.getIntValue() : NodalCircuit::branchRestartIterations);
         if (juce::SystemStats::getEnvironmentVariable ("ALIAS_STAGES", {}) == "fails")
         {
             // Where in the cycle does the ENGL preamp netlist fail? 1318 Hz at 0.1 V, max drive, first failures listed
@@ -153,9 +157,11 @@ public:
             constexpr double sr = 48000.0, f0 = 900 * sr / 32768.0;
             e.prepare (sr, 256, 1);
             juce::AudioBuffer<float> one (1, 1);
+            NodalCircuit::FailureTrace trace;
+            const juce::ScopedValueSetter<NodalCircuit::FailureTrace*> tracing (NodalCircuit::failureTrace, &trace, nullptr);
             long long lastFails = 0;
             int shown = 0, firstFail = -1;
-            for (int i = 0; i < 2 * (int) sr && shown < 60; ++i)
+            for (int i = 0; i < 2 * (int) sr && shown < 12; ++i)
             {
                 const double ph = std::fmod (f0 * i / sr, 1.0);
                 one.setSample (0, 0, (float) (0.1 * std::sin (2.0 * juce::MathConstants<double>::pi * f0 * i / sr)));
@@ -172,6 +178,12 @@ public:
                                 + juce::String (p5a, 1) + " " + juce::String (p5b, 1) + " " + juce::String (p6a, 1) + " " + juce::String (p6b, 1)
                                 + "  -> " + juce::String (e.debugVoltage (P::u5aPlate), 1) + " " + juce::String (e.debugVoltage (P::u5bPlate), 1) + " "
                                 + juce::String (e.debugVoltage (P::u6aPlate), 1) + " " + juce::String (e.debugVoltage (P::u6bPlate), 1));
+                    juce::String t ("      branch rescues so far " + juce::String (e.debugBranchRescues()) + ", mode " + juce::String (trace.mode) + ", " + juce::String (trace.iterations) + " it, residual "
+                                    + juce::String (trace.merit, 4) + " V, last step " + juce::String (trace.lastStep, 4) + " V, worst port "
+                                    + juce::String (trace.worstPort) + " (kind " + juce::String (trace.worstKind) + " #" + juce::String (trace.worstDevice) + ")  u0/u:");
+                    for (int j = 0; j < trace.nv && j < 16; ++j)
+                        t << " " << juce::String (trace.u0[j], 2) << "/" << juce::String (trace.u[j], 2);
+                    logMessage (t);
                 }
                 lastFails = f;
             }
@@ -270,4 +282,16 @@ public:
 
 static AliasStageProbe aliasStageProbe;
 
+} // namespace openguitarmultifx
+
+namespace openguitarmultifx
+{
+// Test-binary-only A/B switch for the whole suite: OGMFX_BRANCH_RESTART=0 runs every netlist with the E02.2 branch restart
+// off (NodalCircuit::restartOnConductingBranch), i.e. exactly the solver as it was before it.
+static const bool branchRestartEnvApplied = []
+{
+    if (juce::SystemStats::getEnvironmentVariable ("OGMFX_BRANCH_RESTART", {}) == "0")
+        NodalCircuit::branchRestartIterations = 0;
+    return true;
+}();
 } // namespace openguitarmultifx
