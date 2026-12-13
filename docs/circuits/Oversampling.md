@@ -202,3 +202,32 @@ fed consistent Jacobians. Solver health per block: `NodalCircuit::getFailedSampl
   reshuffles it. Acoustic 360 already had its own ADAA (#263).
 - **Diezel 1x / 2x / 2x** (eco / normal / high; was 1x / 1x / 2x): 1318 Hz max drive -22.2 -> -35.8 dB at normal. Eco stays
   1x (user's choice: 2x costs 11 -> 21 % of a core).
+
+## Amp tiers (E02, 2026-12-13)
+
+**Per-stage oversampling, the card's premise, does not pay for these amps.** In every reducedOrder amp the cost is the
+preamp netlist (three to six triodes solved per sample); the behavioural power stage is a handful of biquads and one knee.
+Oversampling "only the nonlinear region" therefore means oversampling the preamp, which is ~the whole cost: no cheaper
+than wrapping the amp. The knob that matters is the factor per amp and tier, chosen from measurement.
+
+AmpAliasSurvey at max drive, 1318 Hz, with the E02 knee ADAA and solver branch restart in place: 1x (eco) vs 2x (high).
+Every amp worse than -45 dB at 1x that 2x improves by >= 6 dB now runs **2x at Normal** too (Eco stays 1x everywhere,
+the board's tier -- the user's choice for the Diezel, applied to the rest):
+
+| amp | 1x | 2x |   | amp | 1x | 2x |
+|---|---|---|---|---|---|---|
+| Bassman | -19.8 | -71.6 | | Garnet Herzog | -30.4 | -65.4 |
+| Komet Concorde | -14.2 | -61.2 | | Carr Rambler | -23.8 | -43.0 |
+| JTM45 | -18.3 | -56.4 | | Trainwreck Express | -33.8 | -51.7 |
+| AC15 | -43.3 | -76.2 | | Matchless HC30 | -31.1 | -48.6 |
+| Mesa Bass 400+ | -40.7 | -68.7 | | SLO-100 | -28.0 | -43.8 |
+| Astroverb 16 | -21.7 | -48.7 | | Diezel | -24.6 | -39.3 |
+| Jim Kelley | -25.1 | -48.7 | | Carmen Ghia | -32.6 | -45.8 |
+| FTR37 | -32.5 | -52.5 | | Hot Cat 30 | -23.3 | -34.3 |
+| Dual Rectifier | -19.9 | -28.3 | | ENGL Powerball | -22.8 | -29.8 |
+| Rockerverb | -23.6 | -30.4 | | Bogner / Fryette | -25.9 / -26.8 | -32.6 / -33.5 |
+
+2x roughly doubles an amp's CPU at Normal (`EffectCostBench`, see the PR). **Not changed:** Mark IIC+ (-19.9 -> -20.4 at
+2x) and 5150 (-16.6 -> -21.3): their preamp edges are so steep that only 4x helps, and 4x costs 3x the CPU for 3-6 dB
+(Mark 12 -> 42 %, 1318 Hz -19.9 -> -26.0; 5150 19 -> 60 %, -16.6 -> -19.6) -- measured, rejected. V4B, Dumble ODS,
+Knucklehead: 2x changes < 1 dB. Amps already below -45 dB at 1x (Twin, Super Lead, JCM800, Sunn, ...) keep 1x at Normal.
