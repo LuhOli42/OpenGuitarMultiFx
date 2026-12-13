@@ -620,9 +620,11 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // Diezel VH4 (docs/circuits/Diezel.md): four channel netlists (Clean / Crunch / Mega / Lead,
     // progressively hotter), LTP PI, 4xKT77, global NFB with Presence + Deep. reducedOrder power stage;
     // the preamp nets are per-channel so only the selected channel solves per sample.
+    // Oversampling 1x / 2x / 2x (eco / normal / high): its preamp aliases (-14 dB inharmonic at 1318 Hz, max drive,
+    // 1x; -30 at 2x -- docs/circuits/Oversampling.md, E02). Eco stays 1x by the user's choice (2x is 11 -> 21 % CPU).
     DiezelStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("DiezelStyleAmplifier");
-    registry.registerType ("DiezelStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<DiezelStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -19.14f); }, "High-Gain");
+    registry.registerType ("DiezelStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<DiezelStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -19.14f); }, "High-Gain");
     // Carr Rambler (docs/circuits/CarrRambler.md): blackface-like single-channel preamp, LTP PI, cathode-biased
     // 2x6L6GC, zero global feedback, bias-vary tremolo, pentode/triode switch. reducedOrder behavioral power stage.
     CarrRamblerStyleAmplifierProcessor::reducedOrder = true;
