@@ -56,6 +56,7 @@ public:
         (TWX_POWERCAL) against each model's own stabilised reference. */
     static inline bool reducedOrder = false;
     static constexpr double bmKneeN = 6.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 80.0;    // speaker-magnetics low-shelf pole
     static constexpr double bmShelfHfGain = 0.55;
     static constexpr double bmDcHz = 9.0;        // OT low-frequency saturation rolloff
@@ -126,6 +127,7 @@ private:
         // tone/dc/presence filters that shape it.
         NodalCircuit::Node wTone = 0; ///< survives in the reduced path -- the PI coupling cap's input node.
         double bmRail = 0.0;      // latest sag-managed plate-rail estimate, volts
+        double bmPrevU = 0.0; // the knee's previous normalised input (ADAA)
         double bmEnvelope = 0.0;  // |input| follower, volts
         double bmOutput = 0.0;
         double bmToneState = 0.0;

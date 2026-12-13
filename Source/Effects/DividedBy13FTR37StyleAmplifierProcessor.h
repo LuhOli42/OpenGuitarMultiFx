@@ -74,6 +74,7 @@ public:
     static constexpr double bmYmax = 0.30;    // peak output as a fraction of the (sagged) rail at full saturation -- fitted
     static constexpr double bmLevelTrim = 0.41;    // post-stage level trim fitted against this amp's own netlist (AmpFullVsReducedConsistency sweep)
     static constexpr double bmKneeN = 2.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 90.0;
     static constexpr double bmShelfHfGain = 0.55;
     // See TwinReverbStyleAmplifierProcessor's bmAsym/bmDcHz: real output stages clip
@@ -140,6 +141,7 @@ private:
 
         // reducedOrder behavioural state
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0, bmDcState = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
 
         // supply: rectifier -> plate rail (sA) -> screen node (sB); PI / preamp taps are RC-filtered from sB

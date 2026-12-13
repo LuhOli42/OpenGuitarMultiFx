@@ -179,7 +179,26 @@ fed consistent Jacobians. Solver health per block: `NodalCircuit::getFailedSampl
   | SVT / Twin / Deluxe | unchanged | -53.9 -> -54.3 / -57.2 -> -57.3 / -76.6 -> -76.7 |
 
   No amp got worse. Full-vs-reduced stays within every locked bound except the AC15's band (2.19 dB vs 2.0), which fails
-  identically with the knee's ADAA off (2.187 vs 2.186) -- a pre-existing failure (E01). Fourteen amps use knee variants
-  (Bogner, Diezel, Jim Kelley, Trainwreck, ...): not converted yet.
+  identically with the knee's ADAA off (2.187 vs 2.186) -- a pre-existing failure (E01).
+- **Knee variants** (`f (x) = copysign (knee (|x| / k), x)` = bmYmax g (x / k); only the signal term goes through ADAA, the
+  constant bias term stays a plain evaluation). Kept where it gains >= 1 dB at either frequency without losing > 0.3 dB at
+  the other (eco, max drive, 330 / 1318 Hz, before -> after):
+
+  | amp | 330 Hz | 1318 Hz |
+  |---|---|---|
+  | Trainwreck Express | **-32.0 -> -53.5** | **-23.6 -> -33.8** |
+  | Komet Concorde (same class, N = 2) | **-39.0 -> -61.9** | -14.3 -> -14.2 |
+  | Jim Kelley | **-32.3 -> -43.1** | **-19.9 -> -25.1** |
+  | Garnet Herzog | **-71.5 -> -79.9** | -28.5 -> -30.4 |
+  | Diezel | **-55.3 -> -62.5** | -22.2 -> -24.6 |
+  | Bogner Uberschall | -33.0 -> -35.6 | -25.4 -> -25.9 |
+  | FTR37 | -44.2 -> -44.2 | -30.9 -> -32.5 |
+  | Gibson EH-150 | -119.8 -> -119.8 | -107.5 -> -112.2 |
+  | Fryette D120 | -33.3 -> -34.3 | -26.5 -> -26.8 |
+
+  **Not migrated** (measured, no gain): Carr Rambler (1318 Hz -23.8 -> -23.3), Rivera Knucklehead (-37.8 -> -37.1), Sunn
+  Model T (-70.4 -> -69.5; also pushed its full-vs-reduced treble band 2.99 -> 3.07 dB, over its 3.0 bound), Dumble ODS
+  (+0.5 dB), Dumble Steel String (+0.4 dB). In those the preamp's own folding dominates and the half-sample average only
+  reshuffles it. Acoustic 360 already had its own ADAA (#263).
 - **Diezel 1x / 2x / 2x** (eco / normal / high; was 1x / 1x / 2x): 1318 Hz max drive -22.2 -> -35.8 dB at normal. Eco stays
   1x (user's choice: 2x costs 11 -> 21 % of a core).

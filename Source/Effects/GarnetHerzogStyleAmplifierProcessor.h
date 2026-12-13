@@ -60,6 +60,7 @@ public:
     static constexpr double bmGain0 = 0.60972;
     static constexpr double bmYmax = 0.037536;
     static constexpr double bmKneeN = 3.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 110.0;
     static constexpr double bmShelfHfGain = 1.0;
     // +0.4 dB: the OT tail's core compression puts the noon level back at unity.
@@ -115,6 +116,7 @@ private:
 
         // reducedOrder only: behavioural power stage state (see behavioralPowerStage())
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0;
+        double bmPrevU = 0.0; // the knee's previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
     };
 
