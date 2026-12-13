@@ -72,6 +72,7 @@ public:
     static constexpr double bmGain0 = 9.5;
     static constexpr double bmYmax = 0.198;
     static constexpr double bmKneeN = 6.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     // Same fitted-from-measurement sections as SuperLeadStyleAmplifierProcessor (same topology, same documented
     // placeholder choice to share the Super Lead's fit -- see the bmGain0 note above). 2026-10-09: this amp's own
     // full reference power netlist measured a dead Presence and a non-physical ~40 dB midband notch, so fitting
@@ -167,6 +168,7 @@ private:
         // reducedOrder only: behavioural power stage state (see behavioralPowerStage()); bmRail is set to the real
         // nominal rail in prepare(). The four pairs are the two fitted biquads' direct-form-I histories.
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
         double bmBaseX1 = 0.0, bmBaseX2 = 0.0, bmBaseY1 = 0.0, bmBaseY2 = 0.0;
         double bmHpX1 = 0.0, bmHpX2 = 0.0, bmHpY1 = 0.0, bmHpY2 = 0.0;

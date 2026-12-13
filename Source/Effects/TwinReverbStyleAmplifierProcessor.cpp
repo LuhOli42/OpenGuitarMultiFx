@@ -4,6 +4,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -527,14 +528,29 @@ double TwinReverbStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, dou
     // is ~linear below the knee, where a static shift would crush clean small-signal gain).
     const double envScale = juce::jlimit (0.0, 1.0, ch.bmEnvelope / juce::jmax (1.0e-9, k));
     const double shift = (bmAsym * envScale + 0.6 * (bias - 0.5)) * k;
-    const auto sat = [k, rail = ch.bmRail] (double xx)
+    // E02.1: first-order ADAA on the static knee (KneeAdaa.h, measured on the Mark IIC+ pilot:
+    // docs/circuits/Oversampling.md); kneeAdaa = false keeps the direct curve for A/B tests
+    double kneeOut;
+    if (kneeAdaa)
     {
-        const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
-        const double yx = bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN);
-        return std::copysign (yx * rail, xx);
-    };
+        const auto& table = tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>();
+        const double invK = 1.0 / juce::jmax (1.0e-9, k);
+        const double u = (driveVoltage + shift) * invK;
+        kneeOut = (table.step (ch.bmPrevU, u) - table.value (shift * invK)) * bmYmax * ch.bmRail;
+        ch.bmPrevU = u;
+    }
+    else
+    {
+        const auto sat = [k, rail = ch.bmRail] (double xx)
+        {
+            const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
+            const double yx = bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN);
+            return std::copysign (yx * rail, xx);
+        };
+        kneeOut = sat (driveVoltage + shift) - sat (shift);
+    }
     const double raw = juce::jlimit (-ch.bmRail * bmYmax, ch.bmRail * bmYmax,
-                                     sat (driveVoltage + shift) - sat (shift));
+                                     kneeOut);
 
     // OT DC-block: the offset clip rectifies part of the signal into a moving DC
     // level a real output transformer cannot pass.
@@ -626,6 +642,7 @@ void TwinReverbStyleAmplifierProcessor::prepare (double newSampleRate, int maxBl
 {
     juce::ignoreUnused (maxBlockSize, numChannels);
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     for (auto& ch : channels)
     {
@@ -709,6 +726,7 @@ void TwinReverbStyleAmplifierProcessor::prepare (double newSampleRate, int maxBl
         ch.failStreak = 0;
         ch.bmRail = railPlatesNominal;
         ch.bmEnvelope = 0.0;
+        ch.bmPrevU = 0.0;
         ch.bmOutput = 0.0;
         ch.bmToneState = 0.0;
         ch.bmDcState = 0.0;

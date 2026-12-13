@@ -765,7 +765,7 @@ double MarkIICPlusStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, do
         // The knee is static for a given rail, so g(u_n) is replaced by its average over the step from u_(n-1) (first-order
         // ADAA, KneeAdaa.h): at max drive the n = 6 knee squares the wave off within a sample and its 36th/37th harmonics
         // folded back as the f0 +- 539 / 779 Hz families the stage probe measured (docs/circuits/Oversampling.md).
-        const auto& knee = tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0)>();
+        const auto& knee = tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>();
         const double invK = 1.0 / juce::jmax (1.0e-9, k);
         const double u = (drive + shift) * invK;
         raw = (knee.step (ch.bmPrevU, u) - knee.value (shift * invK)) * bmYmax * ch.bmRail;
@@ -902,7 +902,7 @@ void MarkIICPlusStyleAmplifierProcessor::prepare (double newSampleRate, int, int
     if (juce::exactlyEqual (sampleRate, newSampleRate) && sampleRate > 0.0)
         return;
     sampleRate = newSampleRate;
-    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0)>(); // build the knee table here, never on the audio thread
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     for (auto& ch : channels)
     {

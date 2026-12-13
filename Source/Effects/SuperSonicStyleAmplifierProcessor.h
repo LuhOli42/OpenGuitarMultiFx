@@ -66,6 +66,7 @@ public:
     static constexpr double bmGain0 = 10.0;
     static constexpr double bmYmax = 0.08;
     static constexpr double bmKneeN = 6.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 90.0;
     static constexpr double bmShelfHfGain = 0.65;
     static constexpr double bmAsym = 0.080;
@@ -123,6 +124,7 @@ private:
         double screenDropA = 0.0, screenDropB = 0.0, vScreen = 418.0;
 
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0, bmDcState = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail;
         tubeamp::CouplingCapHighpass piCoupling; // C68 .01 into the PI's 1M, which reducedOrder otherwise skips
         double sendHp = 0.0;                     // C92 470p into R161 1M: the reverb send's high-pass

@@ -3,6 +3,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -618,13 +619,28 @@ double SuperLeadStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, doub
     // absolute volts AT THE CURRENT RAIL (a lighter-sagged rail clips later, in volts, exactly like the real amp).
     const double k = ch.bmRail * bmYmax / bmGain0;
     const double shift = 0.6 * (bias - 0.5) * k;
-    const auto sat = [k, rail = ch.bmRail] (double xx)
+    // E02.1: first-order ADAA on the static knee (KneeAdaa.h, measured on the Mark IIC+ pilot:
+    // docs/circuits/Oversampling.md); kneeAdaa = false keeps the direct curve for A/B tests
+    double kneeOut;
+    if (kneeAdaa)
     {
-        const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
-        const double yx = bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN);
-        return std::copysign (yx * rail, xx);
-    };
-    const double raw = sat (drive + shift) - sat (shift);
+        const auto& table = tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>();
+        const double invK = 1.0 / juce::jmax (1.0e-9, k);
+        const double u = (drive + shift) * invK;
+        kneeOut = (table.step (ch.bmPrevU, u) - table.value (shift * invK)) * bmYmax * ch.bmRail;
+        ch.bmPrevU = u;
+    }
+    else
+    {
+        const auto sat = [k, rail = ch.bmRail] (double xx)
+        {
+            const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
+            const double yx = bmYmax * ux / std::pow (1.0 + std::pow (ux, bmKneeN), 1.0 / bmKneeN);
+            return std::copysign (yx * rail, xx);
+        };
+        kneeOut = sat (drive + shift) - sat (shift);
+    }
+    const double raw = kneeOut;
 
     // The frequency response the removed stages used to provide: a fixed biquad fitted to the reference netlist's own
     // measured transfer (mid dip + rising top, NOT the single falling shelf it replaces -- see the header).
@@ -734,6 +750,7 @@ void SuperLeadStyleAmplifierProcessor::prepare (double newSampleRate, int, int)
     if (juce::exactlyEqual (sampleRate, newSampleRate) && sampleRate > 0.0)
         return;
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     for (auto& ch : channels)
     {
@@ -846,6 +863,7 @@ void SuperLeadStyleAmplifierProcessor::prepare (double newSampleRate, int, int)
         ch.failStreak = 0;
         ch.bmRail = railPlatesNominal;
         ch.bmEnvelope = 0.0;
+        ch.bmPrevU = 0.0;
         ch.bmOutput = 0.0;
         ch.bmBaseX1 = ch.bmBaseX2 = ch.bmBaseY1 = ch.bmBaseY2 = 0.0;
         ch.bmHpX1 = ch.bmHpX2 = ch.bmHpY1 = ch.bmHpY2 = 0.0;
