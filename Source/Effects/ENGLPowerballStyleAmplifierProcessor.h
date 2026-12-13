@@ -84,6 +84,17 @@ public:
     double railPi() const noexcept { return channels[0].supply.voltage (channels[0].sC); }
     double railPreamp() const noexcept { return channels[0].supply.voltage (channels[0].sD); }
     int debugRecoveries() const noexcept { return recoveries; }
+    /** Failed solves per netlist (0 = pre, 1 = tone, 2 = post) and the worst per-sample Newton count, channel 0 (E02.2). */
+    long long debugFailedSamples (int block) const noexcept
+    {
+        const auto& c = channels[0];
+        return block == 0 ? c.pre.getFailedSamples() : (block == 1 ? c.tone.getFailedSamples() : c.post.getFailedSamples());
+    }
+    int debugWorstIterations (int block) const noexcept
+    {
+        const auto& c = channels[0];
+        return block == 0 ? c.pre.getWorstSampleIterations() : (block == 1 ? c.tone.getWorstSampleIterations() : c.post.getWorstSampleIterations());
+    }
     double debugWorstSaneVolts() const noexcept { return worstSaneVolts; }
     double plateCurrentTotal() const noexcept;
 

@@ -93,6 +93,11 @@ public:
     long long getDeadlineSamples() const noexcept { return deadlineSamples; }
     long long getStormSamples() const noexcept { return stormSamples; } // samples solved under storm mode
     long long getSkippedSamples() const noexcept { return skippedSamples; }  // fixed-point skips, see solveSample()
+    /** Solver health counters (E02.2): samples whose solve failed, and the most Newton iterations any one sample used
+        since the last reset. Plain integers, written on the audio thread only -- read them from tests / benches. */
+    long long getFailedSamples() const noexcept { return failedSamples; }
+    int getWorstSampleIterations() const noexcept { return worstSampleIterations; }
+    void resetHealthCounters() noexcept { failedSamples = 0; worstSampleIterations = 0; }
     /** The circuit's memory and nothing else: capacitor and inductor state, the Newton warm-start history, the last excitation. Saving and restoring it
         is a few hundred bytes and touches no parameter, so it does NOT invalidate the reduced model (a full copy of the circuit from a "rest" snapshot
         also restores the resistances the knobs had at prepare(), and re-applying the knobs then rebuilds the model: milliseconds, on the audio thread, in the
@@ -812,8 +817,10 @@ public:
             satMode = wanted;
         }
 
+        worstSampleIterations = juce::jmax (worstSampleIterations, iterationsThisSample);
         if (! ok)
         {
+            ++failedSamples;
             lastSolveOk = false;
             return false;
         }
@@ -1086,6 +1093,8 @@ private:
     bool lastSolveOk = false;                  // the settled-circuit skip in solveSample() only ever follows a real solve
     int settleCount = 0;                       // consecutive samples the excitation has stayed put, for that same skip
     long long skippedSamples = 0;
+    long long failedSamples = 0;
+    int worstSampleIterations = 0;
     std::vector<int> sourceOfNode;           // node -> index into `sources`, or -1
     // `constraint` lets the port inject into an op-amp's constraint row itself (isOpAmpRow): the rail device
     // adds its input-referred error there, where a plain node current must never go.
