@@ -152,3 +152,16 @@ The behavioural power stage is not the source in any of them (the speaker is cle
 ADAA on the power knee would not help these four. The triode model's derivatives were checked
 (`Tests/TubeModelJacobianTests.cpp`: analytic vs finite differences <= 1e-6, no table/formula seam), so the solver is
 fed consistent Jacobians. Solver health per block: `NodalCircuit::getFailedSamples()` / `getWorstSampleIterations()`.
+
+### Fixes applied (E02 phase 2, 2026-12-13)
+
+- **Power-knee ADAA, Mark IIC+ pilot** (`Source/Effects/KneeAdaa.h`, `MarkIICPlusStyleAmplifierProcessor::kneeAdaa`): the
+  behavioural power stage's knee g(u) = u / (1 + |u|^N)^(1/N) is static for a given rail, so first-order ADAA replaces
+  g(u_n) by its average over the step (tabulated integral, one table per N, built in prepare()). Speaker inharmonic share,
+  max drive, 1x: 1 mV in at 330 / 1318 Hz -68.5 / -27.0 -> -90.7 / -49.7 dB (the power stage is now as clean as the
+  preamp); 0.1-0.3 V in -18..-25 -> -19..-28 dB (the preamp's own folding dominates there). Full-vs-reduced: level
+  unchanged, treble band 0.06 dB lower; CPU unchanged within noise (12.9 -> 12.5-12.9 %). Guarded by
+  `Tests/KneeAdaaTests.cpp`. Twelve more amps use the identical knee code (AC15, AC30, Deluxe, 5150, ENGL, JCM800,
+  SLO-100, SVT, Twin, Rockerverb, Super-Sonic, Super Lead); fourteen use variants.
+- **Diezel 1x / 2x / 2x** (eco / normal / high; was 1x / 1x / 2x): 1318 Hz max drive -22.2 -> -35.8 dB at normal. Eco stays
+  1x (user's choice: 2x costs 11 -> 21 % of a core).

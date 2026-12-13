@@ -5,6 +5,13 @@ A component-level model of the **Mesa/Boogie Mark IIC+**, built from Bancika's "
 
 Display name: **Mark IIC+-Style Amplifier** (trademark-safe convention).
 
+## 2026-12-13: power-knee ADAA (E02)
+The reducedOrder power stage's knee (n = 6) is anti-aliased with first-order ADAA (`KneeAdaa.h`, flag `kneeAdaa`). At
+max drive the "digital" content of this amp is mostly aliasing of the 36th / 37th harmonics (inharmonic families at
+k f0 +- 539 / 779 Hz for a 1318 Hz note -- not a self-oscillation, as the 2026-12-08 survey's sidebands suggested); at low
+drive the knee was the main source and ADAA removes it (-27 -> -50 dB), at full drive the preamp's own steep edges
+remain. Numbers: docs/circuits/Oversampling.md.
+
 ## 2026-10-08 rebuild (read first; supersedes the stage list below)
 The first version misread that drawing: it took "1nF -> 250KB" (V1a's plate -> the TREBLE pot) for "1nF coupling ->
 Gain pot", put a Fender stack AFTER the cascade, and read V2b's 3.3K cathode resistor as a "68K/3.3K divider" and

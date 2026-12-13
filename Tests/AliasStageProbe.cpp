@@ -11,6 +11,7 @@
 #include <juce_core/juce_core.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -26,6 +27,8 @@ public:
     bool verbose = false;
 
     static inline double lastPeakHz = 0.0, lastLowDb = 0.0;
+    static inline juce::String topPeaks;
+    static inline bool wantTopPeaks = false;
 
     static double inharmonicDb (std::vector<float>& x, int order, int bin, double sr)
     {
@@ -58,6 +61,18 @@ public:
             }
         }
         lastPeakHz = peakBin * sr / n;
+        topPeaks.clear();
+        if (wantTopPeaks)
+        {
+            // five largest inharmonic bins (local maxima), level relative to the total
+            std::vector<std::pair<double, int>> cand;
+            for (int k = lowStart + 1; k < highEnd - 1; ++k)
+                if (k % bin != 0 && x[(size_t) k] > x[(size_t) k - 1] && x[(size_t) k] >= x[(size_t) k + 1])
+                    cand.push_back ({ juce::square ((double) x[(size_t) k]), k });
+            std::sort (cand.begin(), cand.end(), [] (auto& a, auto& b) { return a.first > b.first; });
+            for (size_t c = 0; c < cand.size() && c < 5; ++c)
+                topPeaks << " " << juce::String (cand[c].second * sr / n, 0) << "Hz/" << juce::String (10.0 * std::log10 (cand[c].first / all), 0);
+        }
         lastLowDb = 10.0 * std::log10 (low / juce::jmax (1.0e-30, all) + 1.0e-12);
         return 10.0 * std::log10 ((all - harm) / juce::jmax (1.0e-30, all) + 1.0e-12);
     }
@@ -87,21 +102,37 @@ public:
         fx.prepare (sr, 256, 1);
         const int warm = (int) sr;
         std::vector<std::vector<float>> rec (taps.size(), std::vector<float> ((size_t) n * 2, 0.0f));
-        juce::AudioBuffer<float> one (1, 1);
-        for (int i = 0; i < warm + n; ++i)
+        // PROBE_BLOCK > 1: process in blocks of that size like the engine does; only the output can be recorded then
+        // (one tap, "out"), because internal nodes are only readable between process() calls
+        const int block = juce::jmax (1, juce::SystemStats::getEnvironmentVariable ("PROBE_BLOCK", "1").getIntValue());
+        std::vector<Tap> blockTaps { { "out", [] { return 0.0; } } };
+        const auto& useTaps = block > 1 ? blockTaps : taps;
+        if (block > 1)
+            rec.assign (1, std::vector<float> ((size_t) n * 2, 0.0f));
+        juce::AudioBuffer<float> buf (1, block);
+        for (int base = 0; base < warm + n; base += block)
         {
-            one.setSample (0, 0, (float) (amp * std::sin (2.0 * juce::MathConstants<double>::pi * f0 * i / sr)));
-            fx.process (one);
-            if (i >= warm)
-                for (size_t t = 0; t < taps.size(); ++t)
-                    rec[t][(size_t) (i - warm)] = (float) taps[t].second();
+            for (int j = 0; j < block; ++j)
+                buf.setSample (0, j, (float) (amp * std::sin (2.0 * juce::MathConstants<double>::pi * f0 * (base + j) / sr)));
+            fx.process (buf);
+            for (int j = 0; j < block; ++j)
+            {
+                const int i = base + j;
+                if (i < warm || i - warm >= n)
+                    continue;
+                if (block > 1)
+                    rec[0][(size_t) (i - warm)] = buf.getSample (0, j);
+                else
+                    for (size_t t = 0; t < taps.size(); ++t)
+                        rec[t][(size_t) (i - warm)] = (float) taps[t].second();
+            }
         }
         juce::String line = title + "  " + juce::String (f0, 0) + " Hz @" + juce::String (amp, 2) + ":";
-        for (size_t t = 0; t < taps.size(); ++t)
+        for (size_t t = 0; t < useTaps.size(); ++t)
         {
-            line << "  " << taps[t].first << " " << juce::String (inharmonicDb (rec[t], order, bin, sr), 1);
+            line << "  " << useTaps[t].first << " " << juce::String (inharmonicDb (rec[t], order, bin, sr), 1);
             if (verbose)
-                line << " (pk " << juce::String (lastPeakHz, 0) << " Hz, <f0 " << juce::String (lastLowDb, 1) << ")";
+                line << " (pk " << juce::String (lastPeakHz, 0) << " Hz, <f0 " << juce::String (lastLowDb, 1) << ")" << (wantTopPeaks ? " [" + topPeaks + " ]" : juce::String());
         }
         logMessage (line);
     }
@@ -154,15 +185,32 @@ public:
         if (thetaOverride > 0.0)
             NodalCircuit::defaultTheta = thetaOverride;
         const juce::ScopedValueSetter<double> restoreTheta (NodalCircuit::defaultTheta, NodalCircuit::defaultTheta, savedTheta);
-        verbose = juce::SystemStats::getEnvironmentVariable ("ALIAS_STAGES", {}) == "peaks";
+        verbose = juce::SystemStats::getEnvironmentVariable ("ALIAS_STAGES", {}).startsWith ("peaks");
+        wantTopPeaks = juce::SystemStats::getEnvironmentVariable ("ALIAS_STAGES", {}) == "peaks5";
         const auto only = juce::SystemStats::getEnvironmentVariable ("AMPS", {});
 
-        for (double amp : { 0.1, 0.3 })
-            for (int bin : { 225, 900 })
+        // PROBE_AMPS / PROBE_BINS (comma lists; bin k = k * 48000 / 32768 Hz) replace the default 0.1, 0.3 V x 330, 1318 Hz
+        std::vector<double> amps { 0.1, 0.3 };
+        std::vector<int> bins { 225, 900 };
+        if (const auto a = juce::SystemStats::getEnvironmentVariable ("PROBE_AMPS", {}); a.isNotEmpty())
+        {
+            amps.clear();
+            for (auto& t : juce::StringArray::fromTokens (a, ",", ""))
+                amps.push_back (t.getDoubleValue());
+        }
+        if (const auto b = juce::SystemStats::getEnvironmentVariable ("PROBE_BINS", {}); b.isNotEmpty())
+        {
+            bins.clear();
+            for (auto& t : juce::StringArray::fromTokens (b, ",", ""))
+                bins.push_back (t.getIntValue());
+        }
+        for (double amp : amps)
+            for (int bin : bins)
             {
                 if (only.isEmpty() || only.contains ("Mark"))
                 {
                     MarkIICPlusStyleAmplifierProcessor::reducedOrder = true;
+                    MarkIICPlusStyleAmplifierProcessor::kneeAdaa = juce::SystemStats::getEnvironmentVariable ("KNEE_ADAA", "1") != "0";
                     MarkIICPlusStyleAmplifierProcessor m;
                     using P = MarkIICPlusStyleAmplifierProcessor::Probe;
                     probe ("MarkIIC+", m, { { "v1a", [&] { return m.debugVoltage (P::v1aPlate); } },
