@@ -493,7 +493,7 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // 2026-09-27 user approval as the Super Lead's own switch just above.
     BassmanStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("BassmanStyleAmplifier");
-    registry.registerType ("BassmanStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<BassmanStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -24.76f); }, "Crunch");
+    registry.registerType ("BassmanStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<BassmanStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -24.76f); }, "Crunch");
     // docs/circuits/TwinReverbAB763.md. reducedOrder calibrated (TR_POWERCAL) and verified (level tracks the reference
     // within 0.01-0.06 dB, PedalUnityLevelTests passing) -- shipped as the default, same as the Super Lead/Bassman.
     TwinReverbStyleAmplifierProcessor::reducedOrder = true;
@@ -516,7 +516,7 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // the doc's "power-stage instability" section) reference model -- shipped as the default, same as the other amps.
     JTM45StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("JTM45StyleAmplifier");
-    registry.registerType ("JTM45StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<JTM45StyleAmplifierProcessor> (Orders { 0, 0, 1 }), 14.11f); }, "Crunch");
+    registry.registerType ("JTM45StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<JTM45StyleAmplifierProcessor> (Orders { 0, 1, 1 }), 14.11f); }, "Crunch");
     // docs/circuits/JCM8002203.md. Reuses the Super Lead's own (already stable) power section unchanged; the preamp is
     // newly built (4 cascaded gain stages). reducedOrder placeholder trim pending its own J8_POWERCAL measurement.
     JCM800StyleAmplifierProcessor::reducedOrder = true;
@@ -527,33 +527,37 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // stable reference (no instability investigation needed, unlike the JTM45/JCM800).
     AC15StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("AC15StyleAmplifier");
-    registry.registerType ("AC15StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<AC15StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -7.56f); }, "Crunch");
+    registry.registerType ("AC15StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<AC15StyleAmplifierProcessor> (Orders { 0, 1, 1 }), -7.56f); }, "Crunch");
     // docs/circuits/AC30TopBoost.md. Top Boost channel only. Cathode-biased 4xEL84 (two parallel pairs), a genuine
     // long-tailed-pair phase inverter, no global feedback (confirmed absent on the factory power-amp drawing).
+    // Amp oversampling tiers (E02, docs/circuits/Oversampling.md "Amp tiers"): every amp whose 1x alias floor at max drive is
+    // audible (worse than -45 dB inharmonic at 1318 Hz) and that 2x improves by >= 6 dB runs 2x at Normal as well as High;
+    // Eco stays 1x everywhere (the board's tier -- the user's choice for the Diezel, 2026-12-13, applied to the rest).
+    // Mark IIC+ / 5150 stay 1x / 1x / 2x: 2x gains < 5 dB and 4x costs 3x CPU for 3-6 dB (measured, not worth it).
     AC30StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("AC30StyleAmplifier");
     registry.registerType ("AC30StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<AC30StyleAmplifierProcessor> (Orders { 1, 1, 2 }), -14.34f); }, "Crunch");
     // docs/circuits/MatchlessHC30.md.
     MatchlessHC30StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("MatchlessHC30StyleAmplifier");
-    registry.registerType ("MatchlessHC30StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<MatchlessHC30StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -1.5f); }, "Crunch");
+    registry.registerType ("MatchlessHC30StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<MatchlessHC30StyleAmplifierProcessor> (Orders { 0, 1, 1 }), -1.5f); }, "Crunch");
     // docs/circuits/BadCatHotCat30.md.
     HotCat30StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("HotCat30StyleAmplifier");
-    registry.registerType ("HotCat30StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<HotCat30StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -0.07f); }, "Crunch");
+    registry.registerType ("HotCat30StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<HotCat30StyleAmplifierProcessor> (Orders { 0, 1, 1 }), -0.07f); }, "Crunch");
     // docs/circuits/DrZCarmenGhia.md.
     CarmenGhiaStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("CarmenGhiaStyleAmplifier");
-    registry.registerType ("CarmenGhiaStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<CarmenGhiaStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -6.33f); }, "Crunch");
+    registry.registerType ("CarmenGhiaStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<CarmenGhiaStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -6.33f); }, "Crunch");
     // docs/circuits/SoldanoAstroverb16.md.
     Astroverb16StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("Astroverb16StyleAmplifier");
-    registry.registerType ("Astroverb16StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<Astroverb16StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -9.39f); }, "High-Gain");
+    registry.registerType ("Astroverb16StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<Astroverb16StyleAmplifierProcessor> (Orders { 0, 1, 1 }), -9.39f); }, "High-Gain");
     // docs/circuits/SLO100.md. Soldano SLO-100 OD channel. Five cascaded 12AX7 gain stages, TMB tone stack,
     // LTP PI, 4x6L6GC fixed-bias push-pull. reducedOrder calibrated placeholder (Twin Reverb's 6L6GC constants).
     SLO100StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("SLO100StyleAmplifier");
-    registry.registerType ("SLO100StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<SLO100StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -17.98f); }, "High-Gain");
+    registry.registerType ("SLO100StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<SLO100StyleAmplifierProcessor> (Orders { 0, 1, 1 }), -17.98f); }, "High-Gain");
     // docs/circuits/MarkIICPlus.md. Mesa/Boogie Mark IIC+ Lead channel. Five cascaded 12AX7 gain stages with unique
     // inter-stage EQ/gain network, TMB tone stack, LTP PI, 4x6L6GC fixed-bias push-pull. reducedOrder calibrated
     // placeholder (Twin Reverb's 6L6GC constants).
@@ -564,7 +568,7 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // unbypassed compression stage, TMB tone stack with Master, LTP PI, 4x6L6GC fixed-bias push-pull.
     DualRectifierStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("DualRectifierStyleAmplifier");
-    registry.registerType ("DualRectifierStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<DualRectifierStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -16.13f); }, "High-Gain");
+    registry.registerType ("DualRectifierStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<DualRectifierStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -16.13f); }, "High-Gain");
     // docs/circuits/EVH5150.md. Peavey/EVH 5150 Ultra channel. Five cascaded 12AX7 gain stages plus
     // post-tonestack gain recovery, TMB tone stack, LTP PI, 4x6L6GC fixed-bias push-pull.
     EVH5150StyleAmplifierProcessor::reducedOrder = true;
@@ -574,12 +578,12 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // (3 pre-tonestack + 3 post-tonestack), FMV tone stack, LTP PI, 4x6L6GC fixed-bias push-pull.
     ENGLPowerballStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("ENGLPowerballStyleAmplifier");
-    registry.registerType ("ENGLPowerballStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<ENGLPowerballStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -15.65f); }, "High-Gain");
+    registry.registerType ("ENGLPowerballStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<ENGLPowerballStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -15.65f); }, "High-Gain");
     // Orange Rockerverb 50 MK1 Dirty channel. Four cascaded 12AX7 gain stages, FMV tone stack,
     // LTP PI, 4x6V6 fixed-bias push-pull.
     RockerverbStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("RockerverbStyleAmplifier");
-    registry.registerType ("RockerverbStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<RockerverbStyleAmplifierProcessor> (Orders { 0, 0, 1 }), 6.86f); }, "High-Gain");
+    registry.registerType ("RockerverbStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<RockerverbStyleAmplifierProcessor> (Orders { 0, 1, 1 }), 6.86f); }, "High-Gain");
 
     // The Ampeg SVT-CL bass head, modelled from its service schematic (docs/circuits/AmpegSVT.md): four 12AX7
     // in the preamp, Baxandall + tapped-inductor mid section, a 12AX7 phase splitter, two 12AU7 drivers and
@@ -597,10 +601,10 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // netlist; one reducedOrder flag on the shared base class serves both models (each has its own fitted constants).
     TrainwreckExpressStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("TrainwreckExpressStyleAmplifier");
-    registry.registerType ("TrainwreckExpressStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<TrainwreckExpressStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -18.75f); }, "Crunch");
+    registry.registerType ("TrainwreckExpressStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<TrainwreckExpressStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -18.75f); }, "Crunch");
     KometConcordeStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("KometConcordeStyleAmplifier");
-    registry.registerType ("KometConcordeStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<KometConcordeStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -20.31f); }, "Crunch");
+    registry.registerType ("KometConcordeStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<KometConcordeStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -20.31f); }, "Crunch");
     // Gibson EH-150 Style 4 (docs/circuits/GibsonEH150.md): 6SQ7 octal preamp, 6N7 paraphase PI, 2x 6L6
     // cathode-biased, no global feedback, 5U4G sag. Full netlist, behavioural power stage in reducedOrder.
     GibsonEH150StyleAmplifierProcessor::reducedOrder = true; // behavioural power stage, same as the other heavy amps
@@ -610,7 +614,7 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // instrument-level tap. Full netlist, behavioural power stage in reducedOrder.
     GarnetHerzogStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("GarnetHerzogStyleAmplifier");
-    registry.registerType ("GarnetHerzogStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<GarnetHerzogStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -2.28f); }, "Crunch");
+    registry.registerType ("GarnetHerzogStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<GarnetHerzogStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -2.28f); }, "Crunch");
     // Rivera Knucklehead Reverb K100 (docs/circuits/RiveraKnucklehead.md): CH1 clean + CH2 high-gain channel
     // paths, TMB EQs, LTP PI, 4x6L6GC, global NFB with Presence + Focus. Full netlist, behavioural power stage
     // in reducedOrder; the preamp is two netlists so only the selected channel is solved per sample.
@@ -629,19 +633,19 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // 2x6L6GC, zero global feedback, bias-vary tremolo, pentode/triode switch. reducedOrder behavioral power stage.
     CarrRamblerStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("CarrRamblerStyleAmplifier");
-    registry.registerType ("CarrRamblerStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<CarrRamblerStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -8.24f); }, "Clean");
+    registry.registerType ("CarrRamblerStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<CarrRamblerStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -8.24f); }, "Clean");
     // Jim Kelley Single Channel Reverb (docs/circuits/JimKelley.md): Dumble-adjacent boutique cascade
     // (V1a -> Gain -> V1b with 1N914 grid clamps -> Baxandall shelving stack -> V3a), V4a mixer with
     // global NFB + presence at its cathode, V4b cathodyne PI, 4x6V6GTA fixed-bias quad, behavioral
     // spring return. reducedOrder placeholder trim pending its own POWERCAL measurement.
     JimKelleyStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("JimKelleyStyleAmplifier");
-    registry.registerType ("JimKelleyStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<JimKelleyStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -8.20f); }, "Crunch");
+    registry.registerType ("JimKelleyStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<JimKelleyStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -8.20f); }, "Crunch");
     // Divided by 13 FTR 37 (docs/circuits/DividedBy13FTR37.md): 5879 pentode "click" channel + blackface-like clean
     // channel mixed into an LTP PI and a fixed-bias 4x6V6 push-pull (Full/Half power). reducedOrder power stage.
     DividedBy13FTR37StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("DividedBy13FTR37StyleAmplifier");
-    registry.registerType ("DividedBy13FTR37StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<DividedBy13FTR37StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -8.64f); }, "Crunch");
+    registry.registerType ("DividedBy13FTR37StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<DividedBy13FTR37StyleAmplifierProcessor> (Orders { 0, 1, 1 }), -8.64f); }, "Crunch");
 
     // Four new big-iron heads (docs/circuits/{DumbleSteelString,SunnModelT,FryetteDeliveranceD120,
     // BognerUberschall}.md): LTP + NFB + push-pull pentode quads; each has a reducedOrder path.
@@ -657,10 +661,10 @@ void registerBuiltInEffects (EffectRegistry& registry)
     registry.registerType ("SunnModelTStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<SunnModelTStyleAmplifierProcessor> (Orders { 0, 0, 1 }), 0.68f); }, "Crunch");
     FryetteDeliveranceD120StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("FryetteDeliveranceD120StyleAmplifier");
-    registry.registerType ("FryetteDeliveranceD120StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<FryetteDeliveranceD120StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -9.49f); }, "High-Gain");
+    registry.registerType ("FryetteDeliveranceD120StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<FryetteDeliveranceD120StyleAmplifierProcessor> (Orders { 0, 1, 1 }), -9.49f); }, "High-Gain");
     BognerUberschallStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("BognerUberschallStyleAmplifier");
-    registry.registerType ("BognerUberschallStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<BognerUberschallStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -7.21f); }, "High-Gain");
+    registry.registerType ("BognerUberschallStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<BognerUberschallStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -7.21f); }, "High-Gain");
 
     // The bass heads (docs/circuits/AmpegB15.md, AmpegV4B.md, MesaBass400Plus.md, Acoustic360.md):
     // B-15 Portaflex (3x6SL7, paraphase PI, 2x6L6GC, 25 W), V4B (SVT-family preamp, 4x7027A, 100 W),
@@ -674,7 +678,7 @@ void registerBuiltInEffects (EffectRegistry& registry)
     registry.registerType ("AmpegV4BStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<AmpegV4BStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -0.22f); }, "Bass");
     MesaBass400PlusStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("MesaBass400PlusStyleAmplifier");
-    registry.registerType ("MesaBass400PlusStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<MesaBass400PlusStyleAmplifierProcessor> (Orders { 0, 0, 1 }), 12.10f); }, "Bass");
+    registry.registerType ("MesaBass400PlusStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<MesaBass400PlusStyleAmplifierProcessor> (Orders { 0, 1, 1 }), 12.10f); }, "Bass");
     Acoustic360StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("Acoustic360StyleAmplifier");
     registry.registerType ("Acoustic360StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<Acoustic360StyleAmplifierProcessor> (Orders { 0, 0, 1 }), -6.38f); }, "Bass");
