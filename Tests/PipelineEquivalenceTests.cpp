@@ -293,6 +293,14 @@ public:
     {
         auto log = [this] (const juce::String& s) { logMessage (s); };
 
+        // registerBuiltInEffects() flips these process-wide statics to the shipped reducedOrder paths, so any suite that built a
+        // registry earlier in the same run used to change what these comparisons measured (E02: the HM-2 envelope read 1.88 dB
+        // alone and 35.9 dB after EffectRegistryCategory). The compiled pipeline is compared against the full netlist: pin it.
+        const juce::ScopedValueSetter<bool> fullHm2 (HM2StyleDistortionProcessor::reducedOrder, false);
+        const juce::ScopedValueSetter<bool> fullBassMuff (BassBigMuffStyleFuzzProcessor::reducedOrder, false);
+        const juce::ScopedValueSetter<bool> fullOdr1 (ODR1StyleOverdriveProcessor::reducedOrder, false);
+        const juce::ScopedValueSetter<bool> fullTubeDriver (TubeDriverStyleOverdriveProcessor::reducedOrder, false);
+
         beginTest ("Bass Big Muff: compiled pipeline vs netlist");
         expectAccepted (pipelinetest::compare (
             [] (bool pipe) { auto p = std::make_unique<BassBigMuffStyleFuzzProcessor>(); p->setPipelineEngine (pipe); return std::unique_ptr<EffectProcessor> (std::move (p)); },

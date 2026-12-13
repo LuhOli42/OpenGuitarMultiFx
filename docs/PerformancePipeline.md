@@ -258,3 +258,33 @@ Big Muff 12 % (done), ODR-1 11 %, Tube Driver 10 %, CrunchBox 10 %, then Tone Be
 Fuzz Face, Blues Breaker, Guvnor (5-9 %). The op-amp pedals need a linear op-amp macro plus rail-limit ports, and
 their buffered op-amp outputs are natural cut points, so principle 5 (per-stage processing, oversampling only the
 clipping stages) applies to them where it did not to the Big Muff.
+
+## E02 review (2026-12-13): shared state fixed, remaining pilots measured
+
+**HM-2 "depends on suite order" -- found and fixed.** `registerBuiltInEffects()` sets `HM2StyleDistortionProcessor::reducedOrder`
+(and the Bass Big Muff's, ODR-1's, Tube Driver's) to `true` process-wide; `CompiledPipelineTests` built those processors without
+pinning the flag, so a suite that built a registry earlier compared the compiled pipeline against the *reduced* model. Reproduced:
+HM-2 envelope 1.88 dB alone, 35.92 dB after `EffectRegistryCategory`. The test now pins all four to the full netlist (its
+reference) with `ScopedValueSetter`; both orders give identical figures (only the timing-based speed-up differs).
+
+**Current figures** (compiled vs netlist, worst of the three settings, `CompiledPipeline`):
+
+| pedal | level | band | peak | envelope | speed-up | status |
+|---|---|---|---|---|---|---|
+| DS-1 | 0.49 | 1.55 | 0.22 | **31.2** | x1.84 | stays on the netlist |
+| CrunchBox | 0.01 | 0.03 | 0.01 | 3.1 (one 5 ms frame) | x2.85 | stays on the netlist |
+| HM-2 | 0.06 | 0.72 | 0.16 | 1.88 | **x0.60** | slower than the netlist |
+| Tone Bender | 0.04 | 3.12 | **15.8** | 3.0 | **x0.70** | slower than the netlist |
+| Tube Driver | 0.06 | 0.75 | 6.8 | 1.6 | **x0.69** | slower than the netlist |
+
+**DS-1 Q2 options, measured:** `transistorExponential` envelope 42.7 dB (worse), x1.73; `transistorFull` envelope 10.3 dB but
+peaks 4.0 dB and x0.83 (slower than the netlist). Neither passes; the DS-1 stays on its netlist (as shipped).
+
+**Pentodes in the compiler: not worth building.** 38 of the 44 amps ship `reducedOrder = true`, and in that mode their phase
+inverter and pentode power stage are not even built (`if (! reducedOrder)` in each `buildChannel`): the behavioural stage replaces
+them. Compiling pentodes would only speed up the full reference netlists that tests use -- no runtime gain. Closed with this
+evidence.
+
+**HM-2 / Tone Bender cheaper BJT port: still open.** Both need the full two-junction port to match (`transistorFull`) and that is
+slower than their netlists (x0.60 / x0.70); a cheaper saturating-BJT port (multi-dimensional table or a reduced physical model) is
+the remaining idea, not attempted here.
