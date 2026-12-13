@@ -3,6 +3,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -433,7 +434,18 @@ double GibsonEH150StyleAmplifierProcessor::behavioralPowerStage (Channel& ch, do
     // reverse the waveform near zero for off-centre bias (review BUG_0001).
     const auto f = [&] (double x) { const double ux = std::abs (x) / juce::jmax (1.0e-9, k);
                                     return std::copysign (knee (ux), x); };
-    const double raw = (f (drive) - f (drive - driveVoltage)) * ch.bmRail;
+    // E02.1: first-order ADAA on the static knee for the signal term (KneeAdaa.h, docs/circuits/Oversampling.md);
+    // the constant bias term stays a plain evaluation. kneeAdaa = false keeps the direct curve for A/B tests.
+    double fDrive;
+    if (kneeAdaa)
+    {
+        const double u = drive / juce::jmax (1.0e-9, k);
+        fDrive = bmYmax * tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>().step (ch.bmPrevU, u);
+        ch.bmPrevU = u;
+    }
+    else
+        fDrive = f (drive);
+    const double raw = (fDrive - f (drive - driveVoltage)) * ch.bmRail;
 
     const double shelfCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmShelfHz / juce::jmax (1.0, sampleRate));
     ch.bmToneState += shelfCoeff * (raw - ch.bmToneState);
@@ -481,6 +493,7 @@ void GibsonEH150StyleAmplifierProcessor::prepare (double newSampleRate, int, int
     if (juce::exactlyEqual (sampleRate, newSampleRate) && sampleRate > 0.0)
         return;
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     resistiveLoadForced = false;
     for (auto& ch : channels)

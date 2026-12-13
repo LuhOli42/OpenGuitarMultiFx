@@ -3,6 +3,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -570,14 +571,29 @@ double TrainwreckExpressStyleAmplifierProcessor::behavioralPowerStage (Channel& 
     // is ~linear below the knee, where a static shift would crush clean small-signal gain).
     const double envScale = juce::jlimit (0.0, 1.0, ch.bmEnvelope / juce::jmax (1.0e-9, k));
     const double shift = (s.bmAsym * envScale + 0.6 * (bias - 0.5)) * k;
-    const auto sat = [k, rail = ch.bmRail, ymax = s.bmYmax, kneeN = s.bmKneeN] (double xx)
+    // E02.1: first-order ADAA on the static knee (KneeAdaa.h, docs/circuits/Oversampling.md); one table per model's knee
+    // (Express N = 3, Concorde N = 2, both built in prepare()). kneeAdaa = false keeps the direct curve for A/B tests.
+    double kneeOut;
+    if (kneeAdaa)
     {
-        const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
-        const double yx = ymax * ux / std::pow (1.0 + std::pow (ux, kneeN), 1.0 / kneeN);
-        return std::copysign (yx * rail, xx);
-    };
-    const double raw = juce::jlimit (-ch.bmRail * s.bmYmax, ch.bmRail * s.bmYmax,
-                                     sat (driveVoltage + shift) - sat (shift));
+        jassert (juce::exactlyEqual (s.bmKneeN, s.concorde ? 2.0 : 3.0)); // the tables below are per model
+        const auto& table = s.concorde ? tubeamp::KneeAdaa::forKnee<20>() : tubeamp::KneeAdaa::forKnee<30>();
+        const double invK = 1.0 / juce::jmax (1.0e-9, k);
+        const double u = (driveVoltage + shift) * invK;
+        kneeOut = (table.step (ch.bmPrevU, u) - table.value (shift * invK)) * s.bmYmax * ch.bmRail;
+        ch.bmPrevU = u;
+    }
+    else
+    {
+        const auto sat = [k, rail = ch.bmRail, ymax = s.bmYmax, kneeN = s.bmKneeN] (double xx)
+        {
+            const double ux = std::abs (xx) / juce::jmax (1.0e-9, k);
+            const double yx = ymax * ux / std::pow (1.0 + std::pow (ux, kneeN), 1.0 / kneeN);
+            return std::copysign (yx * rail, xx);
+        };
+        kneeOut = sat (driveVoltage + shift) - sat (shift);
+    }
+    const double raw = juce::jlimit (-ch.bmRail * s.bmYmax, ch.bmRail * s.bmYmax, kneeOut);
 
     // OT DC-block: the offset clip rectifies part of the signal into a moving DC
     // level a real output transformer cannot pass.
@@ -650,6 +666,8 @@ void TrainwreckExpressStyleAmplifierProcessor::prepare (double newSampleRate, in
     if (juce::exactlyEqual (sampleRate, newSampleRate) && sampleRate > 0.0)
         return;
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<20>(); // both models' knee tables, built here, never on the audio thread
+    tubeamp::KneeAdaa::forKnee<30>();
     const auto& s = spec();
 
     resistiveLoadForced = false;

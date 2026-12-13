@@ -59,6 +59,7 @@ public:
     static constexpr double bmGain0 = 40.0;
     static constexpr double bmYmax = 0.0554;
     static constexpr double bmKneeN = 2.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 300.0;
     static constexpr double bmShelfHfGain = 0.6;
 
@@ -119,6 +120,7 @@ private:
 
         // reducedOrder only: behavioural power stage state (see behavioralPowerStage())
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
     };
 

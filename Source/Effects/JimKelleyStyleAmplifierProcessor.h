@@ -68,6 +68,7 @@ public:
     static constexpr double bmYmax = 0.30;      // peak output as a fraction of the sagged rail -- placeholder
     static constexpr double bmLevelTrim = 0.20; // placeholder pending this amp's own POWERCAL measurement
     static constexpr double bmKneeN = 6.0;
+    static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 90.0;
     static constexpr double bmShelfHfGain = 0.6;
     static constexpr double bmAsym = 0.0;
@@ -138,6 +139,7 @@ private:
 
         // reducedOrder behavioural state
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0, bmDcState = 0.0;
+        double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         double bmPresX = 0.0, bmPresY = 0.0; // presence pull's reduced-order high-pass state
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
 

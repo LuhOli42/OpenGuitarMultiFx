@@ -3,6 +3,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -318,8 +319,20 @@ double GarnetHerzogStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, d
     const double drive = driveVoltage;
     const double k = ch.bmRail * bmYmax / bmGain0;
     const auto knee = [&] (double x) { return bmYmax * x / std::pow (1.0 + std::pow (x, bmKneeN), 1.0 / bmKneeN); };
-    const double u = std::abs (drive) / juce::jmax (1.0e-9, k);
-    const double raw = std::copysign (knee (u) * ch.bmRail, drive);
+    // E02.1: first-order ADAA on the static knee (KneeAdaa.h, docs/circuits/Oversampling.md); kneeAdaa = false keeps the
+    // direct curve for A/B tests. copysign (knee (|x| / k), x) is bmYmax * g (x / k), g odd.
+    double raw;
+    if (kneeAdaa)
+    {
+        const double un = drive / juce::jmax (1.0e-9, k);
+        raw = bmYmax * tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>().step (ch.bmPrevU, un) * ch.bmRail;
+        ch.bmPrevU = un;
+    }
+    else
+    {
+        const double u = std::abs (drive) / juce::jmax (1.0e-9, k);
+        raw = std::copysign (knee (u) * ch.bmRail, drive);
+    }
 
     const double shelfCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmShelfHz / juce::jmax (1.0, sampleRate));
     ch.bmToneState += shelfCoeff * (raw - ch.bmToneState);
@@ -357,6 +370,7 @@ void GarnetHerzogStyleAmplifierProcessor::prepare (double newSampleRate, int, in
     if (juce::exactlyEqual (sampleRate, newSampleRate) && sampleRate > 0.0)
         return;
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     for (auto& ch : channels)
     {

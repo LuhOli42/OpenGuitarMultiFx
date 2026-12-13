@@ -3,6 +3,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -634,7 +635,18 @@ double DividedBy13FTR37StyleAmplifierProcessor::behavioralPowerStage (Channel& c
                                     return std::copysign (knee (ux), x); };
     // Clamp to the rail: the stage cannot swing past it (and the offset clip could
     // otherwise reach 2x the one-sided ceiling).
-    const double raw = juce::jlimit (-bmYmax, bmYmax, f (drive) - f (asym)) * ch.bmRail;
+    // E02.1: first-order ADAA on the static knee for the signal term (KneeAdaa.h, docs/circuits/Oversampling.md);
+    // the constant bias term stays a plain evaluation. kneeAdaa = false keeps the direct curve for A/B tests.
+    double fDrive;
+    if (kneeAdaa)
+    {
+        const double u = drive / juce::jmax (1.0e-9, k);
+        fDrive = bmYmax * tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>().step (ch.bmPrevU, u);
+        ch.bmPrevU = u;
+    }
+    else
+        fDrive = f (drive);
+    const double raw = juce::jlimit (-bmYmax, bmYmax, fDrive - f (asym)) * ch.bmRail;
 
     // OT DC-block: the offset clip rectifies part of the signal into a moving DC
     // level a real output transformer cannot pass.
@@ -708,6 +720,7 @@ void DividedBy13FTR37StyleAmplifierProcessor::prepare (double newSampleRate, int
 {
     juce::ignoreUnused (maxBlockSize, numChannels);
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     for (auto& ch : channels)
     {
@@ -805,6 +818,7 @@ void DividedBy13FTR37StyleAmplifierProcessor::prepare (double newSampleRate, int
         ch.failStreak = 0;
         ch.bmRail = railPlatesNominal;
         ch.bmEnvelope = 0.0;
+        ch.bmPrevU = 0.0;
         ch.bmOutput = 0.0;
         ch.bmToneState = 0.0;
         ch.bmDcState = 0.0;

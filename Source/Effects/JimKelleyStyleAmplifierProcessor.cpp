@@ -5,6 +5,7 @@
 #include "DualMono.h"
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
+#include "KneeAdaa.h"
 
 #include <IconData.h>
 
@@ -614,7 +615,18 @@ double JimKelleyStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, doub
     const auto knee = [&] (double x) { return bmYmax * x / std::pow (1.0 + std::pow (x, bmKneeN), 1.0 / bmKneeN); };
     const auto f = [&] (double x) { const double ux = std::abs (x) / juce::jmax (1.0e-9, k);
                                     return std::copysign (knee (ux), x); };
-    const double raw = juce::jlimit (-bmYmax, bmYmax, f (drive) - f (asym)) * ch.bmRail;
+    // E02.1: first-order ADAA on the static knee for the signal term (KneeAdaa.h, docs/circuits/Oversampling.md);
+    // the constant bias term stays a plain evaluation. kneeAdaa = false keeps the direct curve for A/B tests.
+    double fDrive;
+    if (kneeAdaa)
+    {
+        const double u = drive / juce::jmax (1.0e-9, k);
+        fDrive = bmYmax * tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>().step (ch.bmPrevU, u);
+        ch.bmPrevU = u;
+    }
+    else
+        fDrive = f (drive);
+    const double raw = juce::jlimit (-bmYmax, bmYmax, fDrive - f (asym)) * ch.bmRail;
 
     const double dcCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmDcHz / juce::jmax (1.0, sampleRate));
     ch.bmDcState += dcCoeff * (raw - ch.bmDcState);
@@ -695,6 +707,7 @@ void JimKelleyStyleAmplifierProcessor::prepare (double newSampleRate, int maxBlo
 {
     juce::ignoreUnused (maxBlockSize, numChannels);
     sampleRate = newSampleRate;
+    tubeamp::KneeAdaa::forKnee<(int) (bmKneeN * 10.0 + 0.5)>(); // build the knee table here, never on the audio thread
 
     for (auto& ch : channels)
     {
@@ -795,6 +808,7 @@ void JimKelleyStyleAmplifierProcessor::prepare (double newSampleRate, int maxBlo
         ch.failStreak = 0;
         ch.bmRail = railPlatesNominal;
         ch.bmEnvelope = 0.0;
+        ch.bmPrevU = 0.0;
         ch.bmOutput = 0.0;
         ch.bmToneState = 0.0;
         ch.bmDcState = 0.0;
