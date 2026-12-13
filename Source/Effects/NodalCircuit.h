@@ -97,7 +97,28 @@ public:
         since the last reset. Plain integers, written on the audio thread only -- read them from tests / benches. */
     long long getFailedSamples() const noexcept { return failedSamples; }
     int getWorstSampleIterations() const noexcept { return worstSampleIterations; }
-    void resetHealthCounters() noexcept { failedSamples = 0; worstSampleIterations = 0; }
+    void resetHealthCounters() noexcept { failedSamples = 0; worstSampleIterations = 0; branchRestartAttempts = branchRestartRescues = 0; }
+    /** Branch-restart fallback (restartOnConductingBranch): how often it ran and how often it found the root. */
+    long long getBranchRestartAttempts() const noexcept { return branchRestartAttempts; }
+    long long getBranchRestartRescues() const noexcept { return branchRestartRescues; }
+    /** Its Newton budget (0 disables it, for A/B tests), the grid drive that counts as "strongly driven", and where a
+        saturated plate starts. */
+    static inline int branchRestartIterations = 60;
+    static inline double branchGridDriveV = 5.0;
+    static inline double branchSaturatedPlateV = 100.0;
+
+    /** Diagnostics only (E02.2): when a test points this at a FailureTrace, every failed Newton attempt (each fallback
+        mode) overwrites it with where the iteration stopped. Fixed-size, no allocation; null in the app, so the audio
+        path only pays a null check on the failure branch. */
+    struct FailureTrace
+    {
+        long long count = 0;
+        int mode = -1, iterations = 0, nv = 0;
+        double lastStep = 0.0, merit = 0.0;           // last pre-limit step (V) and port-equation residual (V) seen
+        int worstPort = -1, worstKind = -1, worstDevice = -1; // the port with the largest residual, and its device
+        double u0[16] {}, u[16] {}, residual[16] {};
+    };
+    static inline FailureTrace* failureTrace = nullptr;
     /** The circuit's memory and nothing else: capacitor and inductor state, the Newton warm-start history, the last excitation. Saving and restoring it
         is a few hundred bytes and touches no parameter, so it does NOT invalidate the reduced model (a full copy of the circuit from a "rest" snapshot
         also restores the resistances the knobs had at prepare(), and re-applying the knobs then rebuilds the model: milliseconds, on the audio thread, in the
@@ -1094,6 +1115,10 @@ private:
     int settleCount = 0;                       // consecutive samples the excitation has stayed put, for that same skip
     long long skippedSamples = 0;
     long long failedSamples = 0;
+    long long branchRestartAttempts = 0, branchRestartRescues = 0;
+    double startOverride[maxPortsV] {};
+    bool useStartOverride = false;
+    double maxStepTrace = 0.0; // last Newton step, for FailureTrace
     int worstSampleIterations = 0;
     std::vector<int> sourceOfNode;           // node -> index into `sources`, or -1
     // `constraint` lets the port inject into an op-amp's constraint row itself (isOpAmpRow): the rail device
@@ -2157,6 +2182,89 @@ private:
     /** Newton-Raphson over the device port voltages. `u0` is the no-device response of the ports; `Wm`/`Km` are the
         node-response and port-coupling matrices of the active mode. Leaves the converged currents in `curOut` (the
         node vector is x = x_linear - W^T cur) and the port voltages in `uState`. */
+    void recordFailure (FailureTrace& t, int mode, const double* u0, const double* u, const double (*Km)[maxPortsI]) const noexcept
+    {
+        const int nv = (int) voltagePorts.size(), ni = (int) currentPorts.size();
+        double cur[maxPortsI];
+        double D[maxPortsI][maxPortsV];
+        evaluateDevices (u, cur, D);
+        ++t.count;
+        t.mode = mode;
+        t.iterations = iterationsThisSolve;
+        t.nv = nv;
+        t.lastStep = maxStepTrace;
+        t.merit = 0.0;
+        t.worstPort = -1;
+        for (int j = 0; j < nv; ++j)
+        {
+            double f = u[j] - u0[j];
+            for (int k = 0; k < ni; ++k)
+                f += Km[j][k] * cur[k];
+            if (j < 16)
+            {
+                t.u0[j] = u0[j];
+                t.u[j] = u[j];
+                t.residual[j] = f;
+            }
+            if (std::abs (f) > t.merit)
+            {
+                t.merit = std::abs (f);
+                t.worstPort = j;
+            }
+        }
+        for (const auto& m : deviceMaps)
+            if (t.worstPort >= m.v0 && t.worstPort < m.v0 + m.nv)
+            {
+                t.worstKind = m.kind;
+                t.worstDevice = m.index;
+            }
+    }
+
+    /** Last-resort fallback (E02.2): restart Newton on the other side of a tube's switching edge. At max drive the ENGL /
+        Bogner preamps carry a stage from cut-off to grid conduction within one 48 kHz sample (its linear response asks for
+        +117 V of grid). The discretised step's root then sits on a different branch than the previous sample's: a
+        continuation in u0 from the converged state walks 63/64 of the way and then the branch ends (a fold -- tried and
+        removed, it rescued nothing). Every start near the old state stays on the cut-off side with a near-singular
+        Jacobian, 3-6 % of samples failing at 1318 Hz. Starting each strongly-driven triode where its grid current clamps it
+        (vgk +1 V, plate pulled down) lands next to the conducting root; a stage driven hard negative starts cut off
+        (vgk and vpk at their linear response, no current). Same equations, same sample -- only the starting point changes.
+        Runs right after the predicted start (mode 0) fails, before the expensive retries. */
+    bool restartOnConductingBranch (const double* u0, const double (*Wm)[maxUnknowns], const double (*Km)[maxPortsI], double* curOut) noexcept
+    {
+        if (triodes.empty() || branchRestartIterations <= 0)
+            return false;
+        bool moved = false;
+        for (int j = 0; j < (int) voltagePorts.size(); ++j)
+            startOverride[j] = uState[j];
+        for (const auto& m : deviceMaps)
+        {
+            if (m.kind != 7)
+                continue;
+            const double vgk0 = u0[m.v0], vpk0 = u0[m.v0 + 1];
+            if (vgk0 > branchGridDriveV)
+            {
+                startOverride[m.v0] = 1.0;
+                startOverride[m.v0 + 1] = std::min (vpk0, branchSaturatedPlateV);
+                moved = true;
+            }
+            else if (vgk0 < -branchGridDriveV)
+            {
+                startOverride[m.v0] = vgk0;
+                startOverride[m.v0 + 1] = vpk0;
+                moved = true;
+            }
+        }
+        if (! moved)
+            return false;
+        ++branchRestartAttempts;
+        useStartOverride = true;
+        const bool ok = newtonPortsFrom (u0, Wm, Km, curOut, 4);
+        useStartOverride = false;
+        if (ok)
+            ++branchRestartRescues;
+        return ok;
+    }
+
     /** Newton over the ports, with fallbacks: the predicted start first (cheap, almost always right), then, if that
         fails, the last converged point without extrapolation, then that with small steps. A hard-driven tube stage
         can make the extrapolation overshoot into a region the iteration cannot come back from. */
@@ -2170,6 +2278,7 @@ private:
             if (stormMode)
                 ++stormSamples;    // independent: both counters can be true for one sample
             ok = newtonPortsFrom (u0, Wm, Km, curOut, 0)
+                 || restartOnConductingBranch (u0, Wm, Km, curOut)
                  || newtonPortsFrom (u0, Wm, Km, curOut, 1)
                  || newtonPortsFrom (u0, Wm, Km, curOut, 2);
             if (ok)
@@ -2194,7 +2303,10 @@ private:
                 // more iterations per sample, on the audio thread, exactly when the circuit is being driven hardest. Measured
                 // on a distortion pedal at full gain into the Bassman: a burst of ~48 failing samples cost 13 ms in one 2.67 ms
                 // block (a dropout, and a CPU meter reading ~500%). Skipped once the failures are consecutive.
-                ok = (! streakRunaway && newtonPortsFrom (u0, Wm, Km, curOut, 1))
+                // the branch restart goes first: when a tube switched sides it is the only start that works, and it is
+                // cheap; modes 1 / 2 stay the fallback for everything else (they rescue the slow-but-converging samples)
+                ok = restartOnConductingBranch (u0, Wm, Km, curOut)
+                     || (! streakRunaway && newtonPortsFrom (u0, Wm, Km, curOut, 1))
                      || newtonPortsFrom (u0, Wm, Km, curOut, 2);
                 if (ok)
                     consecutiveFailures = 0;
@@ -2239,7 +2351,7 @@ private:
         double u[maxPortsV];
         for (int j = 0; j < nv; ++j)
         {
-            u[j] = uState[j];
+            u[j] = useStartOverride ? startOverride[j] : uState[j];
             if (predictorEnabled && mode == 0)
             {
                 // Warm start along the port voltage's recent trajectory; a junction is held to the same
@@ -2306,7 +2418,9 @@ private:
         // moment the steps stop shrinking, so a real long rescue still converges and a hopeless one still
         // stalls out early. Capping mode 2 at 20 failed every sample that legitimately needed it (measured:
         // 70 recoveries on the Super Lead's hot-pedal input, where mode 2 converges around iteration ~150).
-        const int hardIterationCeiling = deadlineIterations > 0 ? (mode == 0 ? deadlineIterations : (mode == 1 ? 10 : 20))
+        // mode 4 is restartOnConductingBranch()'s solve from its own start: one bounded attempt
+        const int hardIterationCeiling = mode == 4 ? branchRestartIterations
+                                       : deadlineIterations > 0 ? (mode == 0 ? deadlineIterations : (mode == 1 ? 10 : 20))
                                                                : (stormMode ? (mode == 0 ? stormModeIterations : (mode == 1 ? 10 : 300))
                                                                             : (mode == 2 ? 300 : 100));
         double progressCheckpoint = 1.0e300;
@@ -2449,6 +2563,7 @@ private:
                 u[j] += step[j];
             }
             maxStepThisSolve = maxStep;
+            maxStepTrace = maxStep;
 
 #ifdef NODAL_DEBUG
             dbgTrace[iter % 100][0] = maxStep;
@@ -2568,6 +2683,8 @@ private:
         if (! converged && deadlineIterations > 0 && mode == 0 && iterationsThisSolve >= mode0Cap)
             converged = true; // deadline: the last iterate stands (see setDeadlineMode())
 
+        if (! converged && failureTrace != nullptr)
+            recordFailure (*failureTrace, mode, u0, u, Km);
         if (! converged)
         {
 #ifdef NODAL_DEBUG
