@@ -57,11 +57,13 @@ public:
     // Refit 2026-11-01 after the EL84 kg1 correction (570 -> 1140) and the PI fix (grid leaks to the tail tap): the
     // PI now has its real gain (+18 dB) and the stage reaches the AC15's real ~20 V rms instead of ~7.
     static constexpr double bmGain0 = 64.0;
-    static constexpr double bmLevelTrim = 0.70;
+    static constexpr double bmLevelTrim = 0.80;
     static constexpr double bmYmax = 0.10;
     static constexpr double bmKneeN = 1.9;
     static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
-    static constexpr double bmShelfHz = 120.0;
+    static constexpr double bmShelfHz = 90.0, bmShelfHfGain = 1.03, bmShelfHfDrive = 0.61;
+    static constexpr double bmTrebleHz = 2400.0, bmTrebleGain = 1.50, bmTrebleDrive = 0.15;
+    static constexpr double bmShelfDriveKnee = 1.0; // envelope volts where both shelves are half-way to driven
 
     // ---- diagnostics for tests ----
     bool dcConverged() const noexcept { return dcOk; }
@@ -111,7 +113,7 @@ private:
                            wPP1 = 0, wPP2 = 0, wCathodeBias = 0;
         double vScreenPower = 280.0;
 
-        double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0;
+        double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0, bmTrebleState = 0.0;
         double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
 

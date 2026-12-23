@@ -18,6 +18,9 @@ from scipy.io import wavfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED = 1329048902
+# CI runs this inside the toolchain container as root on a checkout owned by the runner user; git refuses such
+# a "dubiously owned" repository unless it is marked safe for this one command.
+GIT = ["git", "-c", f"safe.directory={ROOT}"]
 
 
 def digest(path):
@@ -248,8 +251,8 @@ def run(args):
         elif line.startswith("  P "):
             fields = line[4:].split("|")
             catalog[current][fields[0]] = dict(min=float(fields[2]), max=float(fields[3]), default=float(fields[4]))
-    commit = subprocess.run(["git","rev-parse","HEAD"], cwd=ROOT, capture_output=True,text=True,check=True).stdout.strip()
-    dirty = subprocess.run(["git","diff","--binary","HEAD"], cwd=ROOT,capture_output=True,check=True).stdout
+    commit = subprocess.run(GIT+["rev-parse","HEAD"], cwd=ROOT, capture_output=True,text=True,check=True).stdout.strip()
+    dirty = subprocess.run(GIT+["diff","--binary","HEAD"], cwd=ROOT,capture_output=True,check=True).stdout
     report = dict(version=1, commit=commit, tracked_diff_sha256=hashlib.sha256(dirty).hexdigest(),
                   renderer_sha256=digest(args.renderer), manifest_sha256=digest(args.manifest),
                   corpus_sha256=hashlib.sha256(json.dumps(

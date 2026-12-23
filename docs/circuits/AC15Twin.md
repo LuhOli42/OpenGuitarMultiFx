@@ -171,3 +171,12 @@ At 48 kHz, the two chord levels now have level errors of 1.89 and 1.53 dB, and b
 The AC15 processor suite's seven-level 100 Hz sweep also passes, with its largest absolute level difference 1.53 dB
 (2 dB bound). The small-signal distortion gap above remains unverified by this correction. This is an internal
 full-versus-reduced fit, not a comparison with a measured AC15 recording.
+
+## Refit after the E02 knee ADAA (2026-12-23)
+
+The 2026-12-22 single-shelf fit drifted back to the bound (band 2.00 dB) once the E02 ADAA reached the reduced
+knee. The reduced stage now uses two shelves that both follow the drive envelope (`drive = env / (env + 1)`):
+a 90 Hz shelf whose upper gain is `1.03 - 0.61 * drive` (a driven full stage loses bass against its mids), and a
+2.4 kHz shelf with gain `1.50 - 0.15 * drive` (the quiet full stage has a brighter top). The trim is 0.80. Chords:
+level 1.60 dB, band 1.32 dB. 100 Hz sweep: worst 1.32 dB. One shelf could not reach below a 1.85 dB band error.
+The full netlist is unchanged.

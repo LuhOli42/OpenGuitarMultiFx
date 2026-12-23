@@ -74,7 +74,7 @@ Known failures reproduced before these changes: AC15 full/reduced band error
 about 2.187 dB against a 2 dB bound; Uberschall full solver failure fraction
 about 0.05965 against 0.02. The AC15 reduced-stage shelf now follows its drive
 envelope; the Uberschall full-stage speaker load uses a calibrated effective
-voice-coil inductance. On 2026-12-22, the targeted full-vs-reduced test passed:
+voice-coil inductance. (Both revised on 2026-12-23, see "Revision after the E02 merges" below.) On 2026-12-22, the targeted full-vs-reduced test passed:
 AC15 worst level/band errors 1.89/1.97 dB (bounds 2.5/2.0), Uberschall
 1.15/1.75 dB (bounds 2.0/6.0) with a driven full-solver failure fraction
 0.007342 (bound 0.02). No thresholds were relaxed. These are internal-model
@@ -169,3 +169,20 @@ The old 42-job pilot is retained only for the historical before-change review.
 Runner selection was also checked across four shards: all 188 registered
 suites appeared exactly once, with no missing suites. A deliberately empty
 shard returned exit 2. This verifies selection, not execution of all 188 suites.
+
+## Revision after the E02 merges (2026-12-23)
+
+The corrections above were measured on 9bc4a04. Rebased on main after the E02 PRs (#286-#292), they were measured
+again:
+
+- **Uberschall.** With the generic 1.1 mH voice coil restored, the full path's driven solve-failure fraction is
+  0.000250 / 0.000258 (bound 0.02). The E02 solver work had already removed the 5.97 % failure regression, so the
+  0.3 mH calibration was no longer needed. A speaker inductance chosen to make a solver converge changes the
+  circuit, so it was reverted. Full vs reduced: level 1.30 dB (bound 2.0), band 3.36 dB (bound 6.0).
+- **AC15.** On current main the 2026-12-22 fit failed again: band 2.00 dB against 2.0 (the E02 knee ADAA moved the
+  reduced path). Its HF gain *above* 1 at quiet levels also worked against the 100 Hz sweep. A random search plus
+  local refinement over shelf frequency, gains, drive knee and trim, scored against both chords and the
+  seven-level sweep, gave two level-dependent shelves (90 Hz and 2.4 kHz) and a 0.80 trim. Result: chord level 1.60
+  dB (bound 2.5), band 1.32 dB (bound 2.0), sweep worst 1.32 dB (bound 2.0). The same search over the one-shelf
+  form could not get the band error below 1.85 dB. The constants are in AC15StyleAmplifierProcessor.h. This is
+  internal consistency with the full netlist, not an AC15 measurement.

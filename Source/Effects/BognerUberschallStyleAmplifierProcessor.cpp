@@ -103,9 +103,6 @@ namespace
     constexpr double biasSupplyVolts = -45.0;  // EL34 fixed bias
 
     constexpr double speakerEddyLoss = 150.0;
-    // Effective 16-ohm voice-coil Le fitted to the stable full-netlist response; the generic 1.1 mH
-    // drove repeated power-solver failures here. This is not a measured cabinet impedance curve.
-    constexpr double speakerLeAt16Ohm = 0.3e-3;
 
     constexpr double speakerNominal[3] = { 4.0, 8.0, 16.0 };
     constexpr int matchedSpeaker = 2;
@@ -594,8 +591,7 @@ void BognerUberschallStyleAmplifierProcessor::buildChannel (Channel& ch)
                                  -mps, mps, ls });
         c.addResistor (sw, ch.wOut, secondaryResistance);
         {
-            auto sm = speakerModel (speakerNominal[matchedSpeaker]);
-            sm.le = speakerLeAt16Ohm;
+            const auto sm = speakerModel (speakerNominal[matchedSpeaker]);
             const auto na = c.addNode(), nbb = c.addNode();
             ch.rSpkRe = c.addResistor (ch.wOut, na, sm.re);
             ch.grpSpkLe = c.addCoupledInductors ({ { na, nbb } }, { sm.le });
@@ -697,8 +693,7 @@ void BognerUberschallStyleAmplifierProcessor::applySpeaker (Channel& ch, int ind
     if (reducedOrder)
         return;
     const double nominal = speakerNominal[juce::jlimit (0, 2, index)];
-    auto sm = speakerModel (nominal);
-    sm.le = speakerLeAt16Ohm * nominal / speakerNominal[matchedSpeaker];
+    const auto sm = speakerModel (nominal);
     ch.power.setResistance (ch.rSpkRe, sm.re);
     ch.power.setResistance (ch.rSpkRp, sm.rp);
     ch.power.setResistance (ch.rSpkEddy, speakerEddyLoss * nominal / speakerNominal[matchedSpeaker]);
