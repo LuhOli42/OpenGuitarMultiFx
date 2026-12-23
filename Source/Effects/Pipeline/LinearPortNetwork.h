@@ -82,6 +82,16 @@ struct CompositeDiode
     DeviceCurve table;
 };
 
+/** Newton budget of the full two-junction BJT port (solveBjt): up to maxSteps iterations, stopping once both junction
+    steps are below `tolerance` (volts). The old fixed 6 steps left the Tone Bender unconverged on hard edges (peaks
+    15.8 dB off the netlist; 0.11 dB converged) and cost the HM-2 x0.59 of its netlist (~x1.0 now). Bench:
+    Tests/BjtPortBudgetBench.cpp, docs/PerformancePipeline.md "BJT port budget". */
+struct BjtPortBudget
+{
+    static inline int maxSteps = 20;
+    static inline double tolerance = 1.0e-6;
+};
+
 /** A whole transistor as a two-variable port pair (vbe, vbc) -> (ib, ic): Ebers-Moll with both junctions, so it
     saturates and cuts off like the netlist's two-port device. Currents are deviations from the DC operating point
     (the linear network carries no stamp for this transistor). `sign` -1 mirrors for PNP. */
@@ -89,10 +99,13 @@ struct BjtDevice
 {
     EbersMollBJT model;
     double sign = 1.0, vbe0 = 0.0, vbc0 = 0.0, ib0 = 0.0, ic0 = 0.0;
+    double vt = 0.025, vcrit = 0.6; // SPICE pnjlim's thermal and critical voltages, fixed per device
 
     void init (const EbersMollBJT& m, bool pnp, double vbe, double vbc)
     {
         model = m; sign = pnp ? -1.0 : 1.0; vbe0 = vbe; vbc0 = vbc;
+        vt = model.thermalVoltageValue();
+        vcrit = vt * std::log (vt / (1.4142135623730951 * model.saturationCurrentValue()));
         ib0 = ic0 = 0.0;
         double ib = 0.0, ic = 0.0, di[4];
         eval (0.0, 0.0, ib, ic, di);
@@ -520,8 +533,7 @@ private:
         const double z11 = z[(size_t) kb][(size_t) kb], z12 = z[(size_t) kb][(size_t) kc];
         const double z21 = z[(size_t) kc][(size_t) kb], z22 = z[(size_t) kc][(size_t) kc];
         double u1 = portVoltage[(size_t) kb], u2 = portVoltage[(size_t) kc], ib = 0.0, ic = 0.0, di[4];
-        const double vt = dev.model.thermalVoltageValue();
-        const double vcrit = vt * std::log (vt / (1.4142135623730951 * dev.model.saturationCurrentValue()));
+        const double vt = dev.vt, vcrit = dev.vcrit;
         // SPICE pnjlim on the absolute junction voltage: a step that takes a junction above its critical voltage is
         // compressed logarithmically; anywhere else the full Newton step stands (a reverse-biased collector junction
         // must be free to swing volts per sample)
@@ -538,7 +550,10 @@ private:
             return vNew;
         };
         const double sg = dev.sign;
-        for (int it = 0; it < 6; ++it) // fewer steps lose the HM-2's saturation (band 4 dB at 3 steps)
+        bool converged = false;
+        const int steps = BjtPortBudget::maxSteps;
+        const double tol = BjtPortBudget::tolerance;
+        for (int it = 0; it < steps; ++it) // bounded worst case; see BjtPortBudget
         {
             dev.eval (u1, u2, ib, ic, di);
             const double f1 = u1 + z11 * ib + z12 * ic - p1;
@@ -551,10 +566,23 @@ private:
             const double n1 = u1 - (f1 * d - b * f2) / det, n2 = u2 - (a * f2 - c * f1) / det;
             // limit in the device's own (mirrored for PNP) junction voltages
             const double vbeOld = sg * (dev.vbe0 + u1), vbcOld = sg * (dev.vbc0 + u2);
-            u1 = sg * limit (vbeOld, sg * (dev.vbe0 + n1)) - dev.vbe0;
-            u2 = sg * limit (vbcOld, sg * (dev.vbc0 + n2)) - dev.vbc0;
+            const double m1 = sg * limit (vbeOld, sg * (dev.vbe0 + n1)) - dev.vbe0;
+            const double m2 = sg * limit (vbcOld, sg * (dev.vbc0 + n2)) - dev.vbc0;
+            const double d1 = m1 - u1, d2 = m2 - u2;
+            u1 = m1;
+            u2 = m2;
+            if (std::abs (d1) < tol && std::abs (d2) < tol)
+            {
+                // converged: the currents at the final point from this iteration's Jacobian (first order in a step
+                // below `tol`) instead of one more exponential evaluation
+                ib += di[0] * d1 + di[1] * d2;
+                ic += di[2] * d1 + di[3] * d2;
+                converged = true;
+                break;
+            }
         }
-        dev.eval (u1, u2, ib, ic, di);
+        if (! converged)
+            dev.eval (u1, u2, ib, ic, di);
         portVoltage[(size_t) kb] = u1;
         portVoltage[(size_t) kc] = u2;
         portCurrent[(size_t) kb] = ib;
