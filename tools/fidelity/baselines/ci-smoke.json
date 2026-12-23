@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "commit": "f86b55d8b3228eed1234ede1a0b997bd299aefd4",
+  "commit": "58de8f2ac6d3cdea693b6fc8a6a71b8853c69084",
   "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "renderer_sha256": "0ff8fd063dcf69edd484fd8428038dc11dcef861428f2cabefd5f212e4261939",
-  "manifest_sha256": "77db7456e92bff6dd8334068000e2f32493bb7d04faa9a68e81db92d83bdb87b",
-  "corpus_sha256": "2838b8c79dc9b39add9115ba835be77e2b9d282d10fbd3154ab6d534a698299c",
+  "renderer_sha256": "3773dc4b5c76c4ac292bfa70874d00284ccf178bcde3d0584bc7b1720b220dfa",
+  "manifest_sha256": "b29477436f0cb05fdb69d6b50c7b144536f628f2fc79ac5f3e4fe0f98b5ac40d",
+  "corpus_sha256": "693a7f3e65d864499c61ddad0d429dc596e7ca4b88c863f7de013864b66c4b0e",
   "matrix_sha256": "c7ff94dfe7c2b72d64a281cd142848764fbea6712f2829b8e47f72fb51a98ce8",
   "seed": 1329048902,
-  "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.39",
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.39",
   "python": "3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]",
   "numpy": "1.26.4",
   "scipy": "1.11.4",
-  "measurement_tool_sha256": "0c155d9ed16165872e509bcdd1b0af4714b0e1016f3f815123acbbb6369c5524",
+  "measurement_tool_sha256": "0568dc95dd6ba92df1df67619e73b0032d368485d8494aa0807dc4c3e75e681b",
   "jobs": [
     {
       "id": "ts-low",
@@ -329,12 +329,12 @@
         "OGMFX_CAB": "on",
         "OGMFX_QUALITY": "high"
       },
-      "input_sha256": "c344d1fd58929b19aa1436f3ff640c93c64da64ac54f44d2de136bfa2367b0b3",
-      "output_sha256": "8f4b97228e9ec74d57404f2c7ba05c80689cb9a99f5fa075daf81971e55d8e34",
+      "input_sha256": "e08c547bff79d9cd00c6bbd539f95d99696a357c15aca1290a2e139785a790ea",
+      "output_sha256": "b3be233ef40d5f422efc53f3e70518211bc4a46f45227d39bd31bf32f10d13e7",
       "source": {
         "id": "sine-hot",
         "path": "sine-hot.wav",
-        "sha256": "c344d1fd58929b19aa1436f3ff640c93c64da64ac54f44d2de136bfa2367b0b3",
+        "sha256": "e08c547bff79d9cd00c6bbd539f95d99696a357c15aca1290a2e139785a790ea",
         "split": "validation",
         "source": "deterministic project generator",
         "license": "project-generated test signal",
@@ -351,10 +351,10 @@
       },
       "channels": [
         {
-          "rms_dbfs": -14.195141866221135,
+          "rms_dbfs": -14.195141866237408,
           "peak_dbfs": -10.579897451652425,
-          "dc": -1.3248966955438599e-05,
-          "crest_db": 3.615244414568708,
+          "dc": -1.3248966688653487e-05,
+          "crest_db": 3.615244414584983,
           "over_full_scale": 0,
           "onset_ms": 0.0,
           "last_active_ms": 1990.0,
@@ -436,8 +436,8 @@
             0.19517216411135058,
             0.19525501336329604,
             0.19532235056661812,
-            0.19536816347497116,
-            0.19538627354589147,
+            0.19536816341625876,
+            0.19538627354449611,
             0.1953721341743464,
             0.1953206397985051,
             0.19522478771206855,
@@ -466,7 +466,7 @@
             0.19487734915368432,
             0.19495895522468362,
             0.19504994109365534,
-            0.1951423296548162,
+            0.1951423296625401,
             0.19522856015702175,
             0.19530205348987403,
             0.19535580233437438,
@@ -486,8 +486,8 @@
             0.1951721646516447,
             0.1952550126326095,
             0.19532235059876196,
-            0.1953681639428818,
-            0.1953862731998071,
+            0.19536816392271458,
+            0.19538627319936516,
             0.19537213200784978,
             0.1953206372324763,
             0.1952247868842065,
@@ -561,35 +561,35 @@
             0.1950228691915368
           ],
           "bands_dbfs": {
-            "20-120": -98.89530360408853,
-            "120-400": -126.10384076786579,
-            "400-1600": -14.22228536374583,
-            "1600-6000": -36.388718696397696,
-            "6000-24000.0": -50.96715118957154
+            "20-120": -98.89530360455126,
+            "120-400": -126.10384397849162,
+            "400-1600": -14.222285363766648,
+            "1600-6000": -36.38871869613672,
+            "6000-24000.0": -50.96715119036453
           }
         }
       ],
       "transfer": {
-        "level_delta_db": -3.226041735636576,
-        "physical_residual_db": -2.175625518031808,
-        "listening_gain_db": 3.226041735636576,
-        "level_matched_residual_db": -1.313816010204338,
+        "level_delta_db": -3.2260417356547038,
+        "physical_residual_db": -2.1756255180065076,
+        "listening_gain_db": 3.2260417356547038,
+        "level_matched_residual_db": -1.3138160101728076,
         "alignment": "none; residual includes latency/phase, not an alias-only measurement"
       },
       "tones": [
         {
           "valid": true,
-          "nonharmonic_to_fundamental_db": -69.61399383645127,
-          "thd_ratio": 0.0792711700519909,
-          "even_ratio": 2.2443877539576598e-09,
-          "odd_ratio": 0.07927117005199087
+          "nonharmonic_to_fundamental_db": -69.61399378043,
+          "thd_ratio": 0.07927117005123459,
+          "even_ratio": 2.244525928827191e-09,
+          "odd_ratio": 0.07927117005123456
         }
       ],
       "rate_reference": {
-        "level_delta_db": -0.015915172447694914,
-        "physical_residual_db": -10.323161872563153,
-        "listening_gain_db": 0.015915172447694078,
-        "level_matched_residual_db": -10.315361072160226,
+        "level_delta_db": -0.015915172460308824,
+        "physical_residual_db": -10.323161872502258,
+        "listening_gain_db": 0.015915172460307492,
+        "level_matched_residual_db": -10.31536107209327,
         "alignment": "none; residual includes latency/phase, not an alias-only measurement"
       }
     },
@@ -622,12 +622,12 @@
         "OGMFX_CAB": "on",
         "OGMFX_QUALITY": "high"
       },
-      "input_sha256": "e1e704b3bef60d0d9780b22a6e5999710d61ab56fde8286205028b159ac03d1b",
-      "output_sha256": "998489eeb834cf3494afb661d6b2a7ab33589cd146efffed4db34918057af394",
+      "input_sha256": "7ee502572f6ee7572de4aeb6928764cf997271a885e58adecb901519bb8dde3e",
+      "output_sha256": "65fb3ab496a4d82f0b0c316f75e812114000e947bc1285a7250571abe993912a",
       "source": {
         "id": "two-tone",
         "path": "two-tone.wav",
-        "sha256": "e1e704b3bef60d0d9780b22a6e5999710d61ab56fde8286205028b159ac03d1b",
+        "sha256": "7ee502572f6ee7572de4aeb6928764cf997271a885e58adecb901519bb8dde3e",
         "split": "validation",
         "source": "deterministic project generator",
         "license": "project-generated test signal",
@@ -645,10 +645,10 @@
       },
       "channels": [
         {
-          "rms_dbfs": -18.50929532853317,
+          "rms_dbfs": -18.509295328559542,
           "peak_dbfs": -13.740093955757775,
-          "dc": -1.9122724347565335e-05,
-          "crest_db": 4.769201372775395,
+          "dc": -1.9122723954663623e-05,
+          "crest_db": 4.769201372801769,
           "over_full_scale": 0,
           "onset_ms": 0.0,
           "last_active_ms": 1990.0,
@@ -766,13 +766,13 @@
             0.11868300953009296,
             0.11803313316812375,
             0.11811496818539811,
-            0.11768281391636796,
-            0.11792991193735987,
-            0.11791652519440574,
+            0.11768281388079697,
+            0.11792991194603476,
+            0.11791652519461153,
             0.11860511363420129,
             0.11845970389028336,
             0.11864919888057318,
-            0.11895256290854905,
+            0.11895256290850093,
             0.11867590072191685,
             0.11927632820805868,
             0.11875543225544787,
@@ -785,7 +785,7 @@
             0.11898110384727306,
             0.11922632561038714,
             0.11868469339674693,
-            0.11920908794818483,
+            0.11920908790311319,
             0.11836801967916198,
             0.11888298232672118,
             0.11813639207896966,
@@ -850,31 +850,31 @@
             0.11876368541953335,
             0.11919500773312817,
             0.11877112423642942,
-            0.11945549825205139,
-            0.11876273940567135,
+            0.11945549825182986,
+            0.11876273940553819,
             0.11941680964884763
           ],
           "bands_dbfs": {
-            "20-120": -50.557899073852795,
-            "120-400": -41.66953733567955,
-            "400-1600": -18.59719275309688,
-            "1600-6000": -36.960848743613134,
-            "6000-24000.0": -55.77506693949171
+            "20-120": -50.55789907393951,
+            "120-400": -41.66953733481311,
+            "400-1600": -18.597192753134756,
+            "1600-6000": -36.96084874341909,
+            "6000-24000.0": -55.77506694372552
           }
         }
       ],
       "transfer": {
-        "level_delta_db": 1.4907046758296758,
-        "physical_residual_db": 0.05984372029723914,
-        "listening_gain_db": -1.4907046758296798,
-        "level_matched_residual_db": -0.838326441908105,
+        "level_delta_db": 1.4907046758011937,
+        "physical_residual_db": 0.05984372030096845,
+        "listening_gain_db": -1.490704675801192,
+        "level_matched_residual_db": -0.8383264418835294,
         "alignment": "none; residual includes latency/phase, not an alias-only measurement"
       },
       "tones": [
         {
           "valid": true,
-          "nonharmonic_to_fundamental_db": -11.431448269104909,
-          "imd_order_2_3_ratio": 0.22410660041525948
+          "nonharmonic_to_fundamental_db": -11.431448269164921,
+          "imd_order_2_3_ratio": 0.22410660041490635
         }
       ]
     },
@@ -2190,12 +2190,12 @@
         "OGMFX_CAB": "on",
         "OGMFX_QUALITY": "high"
       },
-      "input_sha256": "c344d1fd58929b19aa1436f3ff640c93c64da64ac54f44d2de136bfa2367b0b3",
+      "input_sha256": "e08c547bff79d9cd00c6bbd539f95d99696a357c15aca1290a2e139785a790ea",
       "output_sha256": "80fa849611b2c3b824718fadf9d43a709b4626375a36dd5c5dd64d357d0df476",
       "source": {
         "id": "sine-hot",
         "path": "sine-hot.wav",
-        "sha256": "c344d1fd58929b19aa1436f3ff640c93c64da64ac54f44d2de136bfa2367b0b3",
+        "sha256": "e08c547bff79d9cd00c6bbd539f95d99696a357c15aca1290a2e139785a790ea",
         "split": "validation",
         "source": "deterministic project generator",
         "license": "project-generated test signal",
@@ -2431,10 +2431,10 @@
         }
       ],
       "transfer": {
-        "level_delta_db": -4.339243528598024,
-        "physical_residual_db": 4.028188907040551,
-        "listening_gain_db": 4.339243528598024,
-        "level_matched_residual_db": 5.923749601260728,
+        "level_delta_db": -4.339243528599878,
+        "physical_residual_db": 4.028188907039745,
+        "listening_gain_db": 4.339243528599878,
+        "level_matched_residual_db": 5.923749601260609,
         "alignment": "none; residual includes latency/phase, not an alias-only measurement"
       },
       "tones": [

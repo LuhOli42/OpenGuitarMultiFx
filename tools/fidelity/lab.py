@@ -128,12 +128,21 @@ def corpus(out):
     out.mkdir(parents=True, exist_ok=True)
     sr = 48000
     t = np.arange(sr*2)/sr
-    sine = np.sin(2*np.pi*997*t)
+    # Scalar libm trig, not numpy's: numpy picks a SIMD (AVX-512 / SVML) sin/cos when the CPU has it, and the last bits
+    # then depend on the runner. The corpus hash gates CI, so the probe signals must be bit-identical on every x86_64 host
+    # (an AWS and an Azure runner disagreed on sweep.wav with the same numpy 1.26.4, 2026-12-23).
+    def tone(hz):
+        return np.array([math.sin(2*math.pi*hz*n/sr) for n in range(len(t))])
+    def log_sweep(f0, f1, t1):
+        # scipy.signal.chirp(method="logarithmic", phi=0): cos(2 pi f0 t1 / ln(f1/f0) * ((f1/f0)^(t/t1) - 1))
+        k = 2*math.pi*f0*t1/math.log(f1/f0)
+        return np.array([math.cos(k*(math.exp(math.log(f1/f0)*(n/sr)/t1) - 1)) for n in range(len(t))])
+    sine = tone(997)
     envelope = np.where(t < .25, 0, np.where(t < .75, 1, np.where(t < 1.25, .1, 0)))
     probes = {"silence": np.zeros_like(t), "sine-low": .03*sine, "sine-hot": .4*sine,
-              "two-tone": .1*(sine+np.sin(2*np.pi*1201*t)),
+              "two-tone": .1*(sine+tone(1201)),
               "burst": .3*sine*envelope,
-              "sweep": .1*signal.chirp(t, f0=20, f1=20000, t1=2, method="logarithmic"),
+              "sweep": .1*log_sweep(20, 20000, 2),
               "noise": np.random.default_rng(SEED).uniform(-.1, .1, len(t)),
               "impulse": np.r_[.5, np.zeros(len(t)-1)],
               "step": .1*envelope}
