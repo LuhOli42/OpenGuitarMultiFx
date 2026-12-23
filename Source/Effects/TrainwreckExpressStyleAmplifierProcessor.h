@@ -75,6 +75,10 @@ public:
         return sampleCount > 0 ? (double) failureCount / (double) sampleCount : 0.0;
     }
     double railPlates() const noexcept { return channels[0].supply.voltage (channels[0].sA); }
+    double railPi() const noexcept { return channels[0].piRail; }
+    double railPre() const noexcept { return channels[0].preRail; }
+    double supplyCurrentPlates() const noexcept { return channels[0].lastIA; }
+    double supplyCurrentScreens() const noexcept { return channels[0].lastIB; }
     double railScreens() const noexcept { return channels[0].supply.voltage (channels[0].sB); }
     double railPhaseInverter() const noexcept { return channels[0].piRail; }
     double railPreamp() const noexcept { return channels[0].preRail; }
@@ -126,6 +130,7 @@ private:
         int sumCount = 0;
         int supplyCounter = 0;
         double piRail = 0.0, preRail = 0.0;
+        double lastIA = 0.0, lastIB = 0.0; // the supply loads last set (dev probes)
 
         // reducedOrder behavioural-stage state (EffectRegistry.cpp flips reducedOrder on for the
         // shipping build): the fitted power-stage envelope/rail, the latest sample output and the
@@ -140,6 +145,7 @@ private:
         double bmPresState = 0.0;   // presence HF-shelf lowpass state (reducedOrder only)
         double bmPreState = 0.0;    // Express: the open-top shelf's drive-side share (reducedOrder only)
         double bmBaseState = 0.0;   // Express: the NFB's open-top shelf state (reducedOrder only)
+        double bmCoupleState = 0.0; // Express: the PI input coupling cap's low-pass share (reducedOrder only)
         double bmCutState = 0.0;    // Hi-Cut lowpass state (reducedOrder, Concorde)
         tubeamp::PowerStageTail bmTail;
     };

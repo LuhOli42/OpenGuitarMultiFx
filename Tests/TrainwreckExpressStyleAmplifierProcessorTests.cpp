@@ -65,6 +65,7 @@ public:
             // BM_POWERCAL): drive the full reference model with a slow settled sine at a range of
             // levels and print (power-input peak, speaker peak/rms, plate rail) per level.
             beginTest ("power-stage calibration sweep (dev only)");
+            Amp::reducedOrder = juce::SystemStats::getEnvironmentVariable ("TWX_POWERCAL_RED", {}).isNotEmpty();
             Amp amp;
             setParam (amp, juce::String (px) + "volume", 0.8f);
             setParam (amp, juce::String (px) + "power", 1.0f);
@@ -76,7 +77,7 @@ public:
             {
                 const long long total = (long long) (1.5 * sr);
                 const long long measureFrom = total - (long long) (0.1 * sr);
-                double drivePeak = 0.0, outPeak = 0.0, outSumSq = 0.0, gridSum = 0.0, gridMin = 0.0, gridMax = -1.0e9;
+                double drivePeak = 0.0, outPeak = 0.0, outSumSq = 0.0, gridSum = 0.0, gridMin = 0.0, gridMax = -1.0e9, outAbs = 0.0, iaSum = 0.0, ibSum = 0.0;
                 long long n2 = 0;
                 juce::AudioBuffer<float> one (2, 1);
                 for (long long n = 0; n < total; ++n)
@@ -91,6 +92,9 @@ public:
                         const double y = amp.debugVoltage (P::speaker);
                         outPeak = juce::jmax (outPeak, std::abs (y));
                         outSumSq += y * y;
+                        outAbs += std::abs (y);
+                        iaSum += amp.supplyCurrentPlates();
+                        ibSum += amp.supplyCurrentScreens();
                         const double vg = amp.debugVoltage (P::powerGridA);
                         gridSum += vg;
                         gridMin = juce::jmin (gridMin, vg);
@@ -104,8 +108,14 @@ public:
                             + " grid_mean=" + juce::String (gridSum / (double) juce::jmax (1LL, n2), 2)
                             + " grid_max=" + juce::String (gridMax, 2)
                             + " ipA=" + juce::String (amp.plateCurrentA() * 1000.0, 1)
+                            + " out_mabs=" + juce::String (outAbs / (double) juce::jmax (1LL, n2), 4)
+                            + " Ia=" + juce::String (iaSum / (double) juce::jmax (1LL, n2) * 1000.0, 2)
+                            + " Ib=" + juce::String (ibSum / (double) juce::jmax (1LL, n2) * 1000.0, 2)
+                            + " scr=" + juce::String (amp.railScreens(), 1) + " pi=" + juce::String (amp.railPi(), 1)
+                            + " pre=" + juce::String (amp.railPre(), 1)
                             + " fails=" + juce::String (amp.getSolveFailureRate(), 6));
             }
+            Amp::reducedOrder = false;
         }
 
         if (juce::SystemStats::getEnvironmentVariable ("TWX_FREQRESP", {}).isNotEmpty())

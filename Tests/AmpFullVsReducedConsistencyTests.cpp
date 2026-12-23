@@ -217,6 +217,18 @@ public:
                     for (int i = 0; i < len; ++i)
                         buf.setSample (ch, i, in[n0 + (size_t) i]);
                 amp.process (buf);
+                if constexpr (requires { amp.supplyCurrentPlates(); })
+                    if (std::getenv ("AMP_DYNSUPPLY") != nullptr)
+                    {
+                        if (n0 == 0)
+                            for (auto& v : supplyTrace)
+                                v.clear();
+                        supplyTrace[0].push_back (amp.railPre());
+                        supplyTrace[1].push_back (amp.supplyCurrentPlates() * 1000.0);
+                        supplyTrace[2].push_back (amp.supplyCurrentScreens() * 1000.0);
+                        supplyTrace[3].push_back (amp.debugVoltage (Amp::Probe::piGrid));
+                        supplyTrace[4].push_back (amp.debugVoltage (Amp::Probe::powerGridA));
+                    }
                 for (int i = 0; i < len; ++i)
                 {
                     double y;
@@ -558,6 +570,10 @@ public:
         misses how the amp answers the pick: the strong note's attack, the weak note's recovery after it (sag, bias shift,
         blocking) and the first note after a pause. One parseable line per mode; AMP_SEQ="weak,strong" overrides the levels
         (input volts peak, default 0.05,0.6). */
+    // E03.1 (AMP_DYNSUPPLY, dev only): per-sample preamp rail and supply draw of the last renderMode() call, for amps that
+    // expose them (Trainwreck so far).
+    static inline std::vector<double> supplyTrace[5];
+
     template <typename Amp>
     void dynamicsAmp (const char* ampName)
     {
@@ -607,8 +623,13 @@ public:
         };
         std::vector<double> env[2];
         // AMP_WARM=0.05 keeps the comparison on the sequence itself (renderMode loops the input while warming).
+        std::vector<double> trace[2][5];
         for (int red = 0; red < 2; ++red)
+        {
             env[red] = envelope (renderMode<Amp> (in, sr, red == 1, nullptr));
+            for (int q = 0; q < 5; ++q)
+                trace[red][q] = supplyTrace[q];
+        }
         const double tStrong = starts[1], tWeak2 = starts[2], tPause = starts[3], tWeak3 = starts[4];
         double rmsErr = 0.0;
         int nErr = 0;
@@ -635,6 +656,36 @@ public:
                     break;
                 }
             const double afterPause = at (e, tWeak3, tWeak3 + 0.03) - pre;
+            if (! trace[red][0].empty()) // AMP_DYNSUPPLY: preamp rail V / plate mA / screen mA, segment means
+            {
+                const auto seg = [&] (int q, double t0, double t1)
+                {
+                    const auto& v = trace[red][q];
+                    double sum = 0.0;
+                    int c = 0;
+                    for (auto k = (size_t) (t0 * sr); k < (size_t) (t1 * sr) && k < v.size(); ++k, ++c)
+                        sum += v[k];
+                    return sum / juce::jmax (1, c);
+                };
+                juce::String line = "DYNSUP " + juce::String (ampName) + (red ? " red " : " full");
+                const char* names[5] = { " pre", " Ia", " Ib", " piG", " elG" };
+                for (int q = 0; q < 5; ++q)
+                    line << names[q] << " " << juce::String (seg (q, tStrong - 0.2, tStrong), 1) << "/"
+                         << juce::String (seg (q, tStrong, tStrong + 0.05), 1) << "/" << juce::String (seg (q, tWeak2 - 0.1, tWeak2), 1)
+                         << "/" << juce::String (seg (q, tWeak2 + 0.05, tWeak2 + 0.15), 1) << "/"
+                         << juce::String (seg (q, tPause - 0.1, tPause), 1);
+                logMessage (line);
+            }
+            if (std::getenv ("AMP_DYNENV") != nullptr) // the 10 ms envelope around the strong note's attack and release
+            {
+                juce::String line = "DYNENV " + juce::String (ampName) + (red ? " red " : " full") + " attack";
+                for (int k = (int) (tStrong / 0.01) - 2; k < (int) (tStrong / 0.01) + 25; ++k)
+                    line << " " << juce::String (e[(size_t) k] - steadyStrong, 1);
+                line << " | release";
+                for (int k = (int) (tWeak2 / 0.01) - 2; k < (int) (tWeak2 / 0.01) + 15; ++k)
+                    line << " " << juce::String (e[(size_t) k] - pre, 1);
+                logMessage (line);
+            }
             logMessage ("DYNSEQ " + juce::String (ampName) + (red ? " red " : " full") + " weak " + juce::String (pre, 1)
                         + " strong " + juce::String (steadyStrong - pre, 1) + " attack " + juce::String (attack, 2)
                         + " dip " + juce::String (dip, 2) + " recover_ms " + juce::String (recoverMs, 0)

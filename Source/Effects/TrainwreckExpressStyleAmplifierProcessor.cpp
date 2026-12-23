@@ -4,6 +4,7 @@
 #include "IconKit.h"
 #include "TubeAmpCommon.h"
 #include "KneeAdaa.h"
+#include "ReducedSupplyLoad.h"
 
 #include <IconData.h>
 
@@ -72,6 +73,8 @@ struct TrainwreckExpressStyleAmplifierProcessor::Spec
     double bmKneeN;         // knee order of the saturating polynomial (lower = earlier, softer clip)
     double bmSagC;          // plate-rail droop per volt of drive envelope
     double bmSagFloor;      // deepest the rail can sag, as a fraction of the nominal rail
+    tubeamp::ReducedSupplyLoad loadPlates;  // E03.1: reducedOrder supply draw over idle (TWX_POWERCAL, full model)
+    tubeamp::ReducedSupplyLoad loadScreens;
 };
 
 const TrainwreckExpressStyleAmplifierProcessor::Spec& TrainwreckExpressStyleAmplifierProcessor::spec() const noexcept
@@ -82,12 +85,16 @@ const TrainwreckExpressStyleAmplifierProcessor::Spec& TrainwreckExpressStyleAmpl
     // is -41 V (estimated operating-point match, not a voltage match).
     static const Spec express { "trainwreck_express", "Trainwreck Express", "twx_", false,
                                 395.0, 60.0, 80.0e-6, 295.0 / 380.0, 275.0 / 380.0, 5000.0, 6.0, -41.0, 6.0, 0.040,
-                                13.0, 0.110, 0.0, 1.13, 3.0, 0.0075, 0.975 };
+                                13.0, 0.110, 0.0, 1.13, 3.0, 0.0075, 0.975,
+                                // full-model mean draw on 100 Hz sines, Volume 0.8, fitted up to 52 V / 45 V of drive
+                                // (past that the PI blocks and the reduced path cannot follow anyway)
+                                { 3.97, 1.17, 19.2 }, { 0.62, 1.49, 32.2 } };
     // Concorde: 4k8 primary and diode rectification reported by an Amp Garage builder; rails ESTIMATED (diode rectifier ->
     // higher than the Express); bias ESTIMATED for the same ~40 mA idle at those rails.
     static const Spec concorde { "komet_concorde", "Komet Concorde", "kcd_", true,
                                  460.0, 60.0, 100.0e-6, 335.0 / 445.0, 300.0 / 445.0, 4800.0, 6.0, -51.0, 7.0, 0.040,
-                                 29.0, 0.112, 0.0, 1.30, 2.0, 0.0005, 0.96 };
+                                 29.0, 0.112, 0.0, 1.30, 2.0, 0.0005, 0.96,
+                                 {}, {} }; // not fitted yet: supply held at idle
     return model == Model::concorde ? concorde : express;
 }
 
@@ -545,15 +552,23 @@ void TrainwreckExpressStyleAmplifierProcessor::updateSupply (Channel& ch) const
     const double n = (double) juce::jmax (1, ch.sumCount);
     if (reducedOrder)
     {
-        // No output-stage currents are probed in the behavioural path -- hold the supply at its
-        // idle loading so the preamp rail still sits where the reference runs it.
-        ch.supply.setCurrentSource (ch.iA, -2.0 * s.idlePlateCurrent);
-        ch.supply.setCurrentSource (ch.iB, -(0.01 + preampAndPiCurrent));
+        // No output-stage currents exist in the behavioural path: idle plus the fitted draw it summed since the last
+        // update (behavioralPowerStage, ReducedSupplyLoad.h), so the screen and preamp rails sag as in the reference.
+        // A pentode's draw follows its screen voltage (3/2 power), the feedback that keeps a sagging supply from
+        // running away: without it a fixed current source collapses the rail.
+        const double screenIdle = s.railPlates - screenResistor * (2.0 * 0.006 + preampAndPiCurrent);
+        const double law = std::pow (juce::jlimit (0.0, 1.2, ch.supply.voltage (ch.sB) / screenIdle), 1.5);
+        ch.lastIA = 2.0 * s.idlePlateCurrent + law * (ch.sumCount > 0 ? ch.sumPlate / n : 0.0);
+        ch.lastIB = 0.01 + preampAndPiCurrent + law * (ch.sumCount > 0 ? ch.sumScreen / n : 0.0);
+        ch.supply.setCurrentSource (ch.iA, -ch.lastIA);
+        ch.supply.setCurrentSource (ch.iB, -ch.lastIB);
     }
     else if (ch.sumCount > 0)
     {
-        ch.supply.setCurrentSource (ch.iA, -juce::jlimit (0.0, 0.5, ch.sumPlate / n));
-        ch.supply.setCurrentSource (ch.iB, -juce::jlimit (0.0, 0.1, ch.sumScreen / n + preampAndPiCurrent));
+        ch.lastIA = juce::jlimit (0.0, 0.5, ch.sumPlate / n);
+        ch.lastIB = juce::jlimit (0.0, 0.1, ch.sumScreen / n + preampAndPiCurrent);
+        ch.supply.setCurrentSource (ch.iA, -ch.lastIA);
+        ch.supply.setCurrentSource (ch.iB, -ch.lastIB);
     }
     ch.supply.solveSample();
     ch.sumPlate = 0.0;
@@ -591,6 +606,27 @@ double TrainwreckExpressStyleAmplifierProcessor::sagRail (double envelope) const
 double TrainwreckExpressStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double driveVoltage, double bias, double feel) const noexcept
 {
     const auto& s = spec();
+    if (! s.concorde)
+    {
+        // The PI's 0.1 uF input coupling into its 1M grid leak (100 ms). Once the supply sags (below) the preamp plate's DC
+        // moves away from the outDc preampOutput() subtracts, and the knee must not see that shift: the netlist's cap
+        // blocks it too.
+        ch.bmCoupleState += (1.0 - std::exp (-1.0 / (0.1 * juce::jmax (1.0, sampleRate)))) * (driveVoltage - ch.bmCoupleState);
+        driveVoltage -= ch.bmCoupleState;
+    }
+    {
+        const double absIn = std::abs (driveVoltage);
+        static const auto tmpLoad = [] (const char* n, tubeamp::ReducedSupplyLoad d)
+        {
+            if (const char* v = std::getenv (n))
+                std::sscanf (v, "%lf,%lf,%lf", &d.milliAmps, &d.power, &d.kneeVolts);
+            return d;
+        };
+        static const auto tmpA = tmpLoad ("TWX_TMP_LA", s.loadPlates), tmpB = tmpLoad ("TWX_TMP_LB", s.loadScreens);
+        ch.sumPlate += tmpA.current (absIn);
+        ch.sumScreen += tmpB.current (absIn);
+        ++ch.sumCount;
+    }
     if (! s.concorde)
     {
         // Express: 30 % of the NFB's open-top shelf (below, in dB) acts on the drive rather than the output. The loop
