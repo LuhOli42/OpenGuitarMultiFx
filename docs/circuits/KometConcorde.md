@@ -70,7 +70,7 @@ Same file-local fits as the Express (Koren 12AX7; the Super Lead EL34 set, singl
 
 ## Stability
 
-Same as the Express: no global NFB loop, bypassed bias node, AC-grounded second PI grid, `prepare()` after the full netlist.
+Unlike the Express (which has a 100k NFB loop on every Amp Garage drawing, TrainwreckExpress.md), no global NFB loop is documented for the Concorde, so none is modelled; bypassed bias node, AC-grounded second PI grid, `prepare()` after the full netlist.
 Zero input for 1.5 s after warm-up must give AC RMS < 0.01 (unit test) and `AmpAudibleOutputTests` gates it.
 
 ## Verification targets

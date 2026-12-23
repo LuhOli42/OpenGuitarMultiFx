@@ -186,7 +186,7 @@ fed consistent Jacobians. Solver health per block: `NodalCircuit::getFailedSampl
 
   | amp | 330 Hz | 1318 Hz |
   |---|---|---|
-  | Trainwreck Express | **-32.0 -> -53.5** | **-23.6 -> -33.8** |
+  | Trainwreck Express (before the 2026-12-23 NFB rebuild; same N = 3 knee, re-measure) | **-32.0 -> -53.5** | **-23.6 -> -33.8** |
   | Komet Concorde (same class, N = 2) | **-39.0 -> -61.9** | -14.3 -> -14.2 |
   | Jim Kelley | **-32.3 -> -43.1** | **-19.9 -> -25.1** |
   | Garnet Herzog | **-71.5 -> -79.9** | -28.5 -> -30.4 |

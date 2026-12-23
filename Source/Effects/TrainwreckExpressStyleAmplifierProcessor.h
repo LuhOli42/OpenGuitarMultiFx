@@ -59,6 +59,9 @@ public:
     static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 80.0;    // speaker-magnetics low-shelf pole
     static constexpr double bmShelfHfGain = 0.55;
+    // Express: the NFB's x2.3 open-top shelf above 1.8 kHz, split 30 / 70 between the drive and the output.
+    static constexpr double bmOpenTopPre = 1.2839;  // 2.3^0.3
+    static constexpr double bmOpenTopPost = 1.7914; // 2.3^0.7
     static constexpr double bmDcHz = 9.0;        // OT low-frequency saturation rolloff
 
     // ---- diagnostics for tests ----
@@ -109,6 +112,8 @@ private:
         int wSrcIn = 0, wSrcRail = 0, wSrcPi = 0, wSrcBias = 0;
         int rSpkRe = 0, rSpkRp = 0, rSpkEddy = 0, capSpkCp = 0, grpSpkLe = 0, grpSpkLp = 0;
         int rPresence = 0, rHiCut = 0;
+        int rFeedback = -1, rPresTop = -1, rPresBottom = -1; // Express NFB leg
+        NodalCircuit::Node wFeedback = 0;
         int penA = 0, penB = 0;
         NodalCircuit::Node wPiGrid = 0, wPiPlateA = 0, wPiPlateB = 0, wPiK = 0, wGridA = 0, wGridB = 0, wPP1 = 0, wPP2 = 0,
                            wBias = 0, wOut = 0;
@@ -133,6 +138,8 @@ private:
         double bmToneState = 0.0;
         double bmDcState = 0.0;
         double bmPresState = 0.0;   // presence HF-shelf lowpass state (reducedOrder only)
+        double bmPreState = 0.0;    // Express: the open-top shelf's drive-side share (reducedOrder only)
+        double bmBaseState = 0.0;   // Express: the NFB's open-top shelf state (reducedOrder only)
         double bmCutState = 0.0;    // Hi-Cut lowpass state (reducedOrder, Concorde)
         tubeamp::PowerStageTail bmTail;
     };
