@@ -48,7 +48,10 @@ public:
         (docs/PerformancePipeline.md). OFF by default: a fuzz lives in its transistors' saturation; with linear
         transistors the compiled engine diverges, with the full two-junction port (transistorFull) it is stable but off by
         up to 23 dB at low Attack (germanium), broken on the silicon model's one-port transistors, and slower than this
-        netlist (x0.7). No gain: the netlist stays the engine (same conclusion as the HM-2). */
+        netlist (x0.7). 2026-12-22 (pipeline::BjtPortBudget): the germanium peak error was the fixed 6 Newton steps not
+        converging -- converged it is 0.11 dB, envelope 1.23 dB, x1.38 FASTER; but the small-signal timbre stays 2.8 dB
+        off at Attack 0.3 (1.7-1.9 dB driven), independent of Newton budget and Gauss-Seidel sweeps, i.e. structural.
+        Silicon unchanged (band 5.7 dB). Over the 1.2 dB timbre bound: the netlist stays the engine. */
     void setPipelineEngine (bool on) { pipelineEngine = on; forceReprepare(); }
 
     /** Eco-tier CPU: Q1 and Q3 become one-port saturating devices (addBjtSaturating -- the

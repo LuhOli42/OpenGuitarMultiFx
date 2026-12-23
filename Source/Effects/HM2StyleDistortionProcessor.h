@@ -49,7 +49,10 @@ public:
         (docs/PerformancePipeline.md). OFF by default: block 1's two gain transistors run deep into saturation; with the
         full two-junction transistor port (CompileOptions::transistorFull) the compiled engine matches the netlist
         (level 0.14, band 1.22, peak 0.16, envelope 2.3 dB) but only at 6 Newton steps per transistor, which costs MORE
-        than this netlist (x0.55). No gain, so the netlist stays the engine. */
+        than this netlist (x0.55). 2026-12-22 (pipeline::BjtPortBudget, converged early exit): level 0.06, band 0.39,
+        peak 0.16, envelope 1.86 dB at x0.95 -- the two gain transistors ARE the cost and their port costs what the
+        netlist's solve does (block 2 / 3 compiled or not: x0.94-1.00; a faster exp changes nothing). Still no gain, so
+        the netlist stays the engine. */
     void setPipelineEngine (bool on) { pipelineEngine = on; forceReprepare(); }
 
     /** Multiplier on the physical bc-junction diode (Is = Is/betaR, nVt) added base-to-collector on each

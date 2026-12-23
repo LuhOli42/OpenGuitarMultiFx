@@ -143,6 +143,7 @@ target_sources(OpenGuitarMultiFx_Tests PRIVATE
   TubeModelJacobianTests.cpp
   KneeAdaaTests.cpp
   HighGainAliasRegressionTests.cpp
+  BjtPortBudgetBench.cpp
   SolverBranchRestartTests.cpp
   CrunchGainSurvey.cpp
   AmpVoicingBench.cpp

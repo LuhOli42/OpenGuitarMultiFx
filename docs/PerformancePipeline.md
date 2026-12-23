@@ -288,3 +288,30 @@ evidence.
 **HM-2 / Tone Bender cheaper BJT port: still open.** Both need the full two-junction port to match (`transistorFull`) and that is
 slower than their netlists (x0.60 / x0.70); a cheaper saturating-BJT port (multi-dimensional table or a reduced physical model) is
 the remaining idea, not attempted here.
+
+## BJT port budget (2026-12-22, E02 card "Pipeline: HM-2 e Tone Bender")
+
+The full two-junction BJT port (`CompileOptions::transistorFull`, `solveBjt`) ran a fixed 6 Newton steps plus one
+final evaluation per transistor per Gauss-Seidel sweep, and recomputed pnjlim's critical voltage (a log) every call.
+Now `pipeline::BjtPortBudget`: up to 20 steps, stopping once both junction steps are below 1 uV; on convergence the
+currents come from that iteration's Jacobian instead of one more evaluation; vt / vcrit are cached per device.
+Bench: `BJT_BENCH=1 OpenGuitarMultiFx_Tests BjtPortBudgetBench` (`BJT_STEPS`, `BJT_TOL`, `BJT_ONLY=hm2|tb,|tbsi,`,
+`BJT_VS_SHIPPED=1`, `BJT_VERBOSE=1`). Worst over the CompiledPipeline settings, vs the full netlist:
+
+| pedal | before (6 fixed) | after (<= 20, 1 uV) |
+|---|---|---|
+| HM-2 | level 0.06, band 0.72, peak 0.16, envelope 1.88 dB, **x0.59** | level 0.06, band **0.39**, peak 0.16, envelope 1.86 dB, **x0.95** |
+| Tone Bender (Ge) | band 3.12, **peak 15.79**, envelope 2.98 dB, x0.73 | band 2.82, **peak 0.11**, envelope 1.23 dB, **x1.38** |
+| Tone Bender (Si) | band 15.1, peak 31.3, envelope 39 dB, x0.71 | band 5.7, peak 0.53, envelope 38 dB, x1.30 |
+
+- The germanium Tone Bender's "pipeline off by 15-23 dB" was the port not converging in 6 steps on hard edges.
+  Its remaining 2.8 dB timbre gap (Attack 0.3, small signal; 1.7-1.9 dB driven) does not move with 40 steps / 1e-8 V
+  nor with 3-4 port sweeps: structural, open. Silicon: its one-port transistors, unchanged.
+- HM-2: its two gain transistors are the whole cost and the port costs what the netlist's solve costs (compiling
+  blocks 2 / 3 or not: x0.94-1.00). Against its shipped reducedOrder netlist: x1.00.
+- Tried and rejected (measured): starting Newton from the two-sample extrapolation (band 9 dB, peaks 25 dB: the
+  exponential overshoots across a knee); a polynomial exp (relative error 4e-9) -- no speed change, glibc's exp is not
+  the bottleneck; capping the second sweep at 1-2 steps (band 2.0-2.5 dB).
+- **Decision: neither pedal switches engine** (Tone Bender timbre over the 1.2 dB bound; HM-2 no faster). The budget
+  ships because it is strictly better for any future transistorFull user. No pedal in the app uses the pipeline with
+  transistorFull, so nothing in the app's sound or CPU changes.
