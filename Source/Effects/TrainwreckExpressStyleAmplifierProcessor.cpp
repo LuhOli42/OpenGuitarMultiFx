@@ -44,6 +44,7 @@ namespace
 
     constexpr double screenResistor = 1.0e3;       // plate node -> screen node dropper (docs: "1k" on the Express drawings)
     constexpr double preampAndPiCurrent = 0.006;   // A: three preamp triodes + the PI, drawn from the screen node (estimated)
+    constexpr double feedbackResistor = 100.0e3;   // Express NFB, 16 ohm tap -> F (Amp Garage set A1; A0 / A3 show 47k)
 }
 
 /** Everything that differs between the Express and the Concorde (docs/circuits/TrainwreckExpress.md, KometConcorde.md: documented vs estimated). */
@@ -81,7 +82,7 @@ const TrainwreckExpressStyleAmplifierProcessor::Spec& TrainwreckExpressStyleAmpl
     // is -41 V (estimated operating-point match, not a voltage match).
     static const Spec express { "trainwreck_express", "Trainwreck Express", "twx_", false,
                                 395.0, 60.0, 80.0e-6, 295.0 / 380.0, 275.0 / 380.0, 5000.0, 6.0, -41.0, 6.0, 0.040,
-                                94.0, 0.108, 0.0, 1.35, 3.0, 0.0075, 0.975 };
+                                13.0, 0.110, 0.0, 1.13, 3.0, 0.0075, 0.975 };
     // Concorde: 4k8 primary and diode rectification reported by an Amp Garage builder; rails ESTIMATED (diode rectifier ->
     // higher than the Express); bias ESTIMATED for the same ~40 mA idle at those rails.
     static const Spec concorde { "komet_concorde", "Komet Concorde", "kcd_", true,
@@ -244,22 +245,27 @@ void TrainwreckExpressStyleAmplifierProcessor::buildChannel (Channel& ch)
             return w;
         };
 
-        // First stage: 68k stopper, 1M input leak, 100k / 1k5 + 22 uF (documented on both families).
-        stage (in, 68.0e3, 1.0e6, 1.5e3, 22.0e-6, ch.pPlate1, ch.pK1, 180.0, 1.4);
+        // First stage: 1M input leak, 100k / 1k5 + 22 uF (documented on both families). The Express drawings (A0-A2, A1a/b)
+        // show the input jack straight onto the grid; the 68k stopper is the Concorde builder's description.
+        stage (in, s.concorde ? 68.0e3 : 1.0, 1.0e6, 1.5e3, 22.0e-6, ch.pPlate1, ch.pK1, 180.0, 1.4);
 
         if (! s.concorde)
         {
-            // Express: V1B -> .022 -> Volume -> V1A (2k7, partial bypass) -> .022 -> V2A (10k unbypassed: the cold stage)
-            // -> stack.
-            const auto v1Out = c.addNode();
-            c.addCapacitor (ch.pPlate1, v1Out, 22.0e-9);
-            const auto w = volumePot (v1Out);
-            stage (w, 68.0e3, 0.0, 2.7e3, 0.68e-6, ch.pPlate2, ch.pK2, 200.0, 1.9);
+            // Express, Amp Garage set "Version A1" (docs/circuits/TrainwreckExpress.md; every Express drawing in the set has
+            // this order): V1 -> anode-driven stack -> 1MA Volume on the treble wiper -> 820R -> V2 (2k7 + 22 uF) -> .001 uF
+            // into a 56k grid leak (the bass cut that keeps the cold stage from flubbing) -> V3 (10k unbypassed: the cold
+            // stage) -> 0.1 uF into the PI.
+            const auto tw = toneStack (ch.pPlate1);
+            const auto w = volumePot (tw);
+            stage (w, 820.0, 0.0, 2.7e3, 22.0e-6, ch.pPlate2, ch.pK2, 200.0, 1.9);
             const auto c2 = c.addNode();
-            c.addCapacitor (ch.pPlate2, c2, 22.0e-9);
-            stage (c2, 1.0, 1.0e6, 10.0e3, 0.0, ch.pPlate3, ch.pK3, 250.0, 3.0);
-            ch.pOut = toneStack (ch.pPlate3);
-            c.addResistor (ch.pOut, gnd, 1.0e6); // the PI grid leak, seen from the stack
+            c.addCapacitor (ch.pPlate2, c2, 1.0e-9);
+            stage (c2, 1.0, 56.0e3, 10.0e3, 0.0, ch.pPlate3, ch.pK3, 250.0, 3.0);
+            // V3's AC load: the PI's 0.1 uF and 1M leak (the power block re-creates the coupling from this node).
+            const auto piIn = c.addNode();
+            c.addCapacitor (ch.pPlate3, piIn, 0.1e-6);
+            c.addResistor (piIn, gnd, 1.0e6);
+            ch.pOut = ch.pPlate3;
         }
         else
         {
@@ -279,7 +285,7 @@ void TrainwreckExpressStyleAmplifierProcessor::buildChannel (Channel& ch)
         }
     }
 
-    // ================================================================ power: LTP PI + 2x EL34, fixed bias, NO global NFB
+    // ================================================================ power: LTP PI + 2x EL34, fixed bias, NFB on the Express
     {
         auto& c = ch.power;
         const auto in = c.addNode();
@@ -310,17 +316,20 @@ void TrainwreckExpressStyleAmplifierProcessor::buildChannel (Channel& ch)
             c.addCapacitor (in, ch.wPiGrid, 0.1e-6);
         }
 
-        // Long-tailed pair: 82k (driven side) / 100k plates, 470 bias + 22k tail, 1M grid leaks to the tail tap, the
-        // other grid AC-grounded through 0.1 uF.
+        // Long-tailed pair: 82k (driven side) / 100k plates, 470 bias + 22k tail, 1M grid leaks to the tail tap. Express
+        // (every drawing in the Amp Garage set): the tail and the second grid's 0.1 uF return to the feedback node F, which
+        // the 100k from the 16 ohm tap drives and the 5k Presence pot holds near ground. Concorde: no NFB is documented,
+        // so its tail and second grid return to ground (KometConcorde.md).
         ch.wPiK = c.addNode();
         ch.wPiPlateA = c.addNode();
         ch.wPiPlateB = c.addNode();
         const auto tap = c.addNode(), gB = c.addNode();
+        ch.wFeedback = s.concorde ? gnd : c.addNode();
         c.addResistor (ch.wPiGrid, tap, 1.0e6);
         c.addResistor (gB, tap, 1.0e6);
-        c.addCapacitor (gB, gnd, 0.1e-6);
+        c.addCapacitor (gB, ch.wFeedback, 0.1e-6);
         c.addResistor (ch.wPiK, tap, 470.0);
-        c.addResistor (tap, gnd, 22.0e3);
+        c.addResistor (tap, ch.wFeedback, 22.0e3);
         c.addTriode (ch.wPiPlateA, ch.wPiGrid, ch.wPiK, triode12AX7());
         c.addTriode (ch.wPiPlateB, gB, ch.wPiK, triode12AX7());
         c.addCapacitor (ch.wPiGrid, ch.wPiPlateA, cgp);
@@ -379,15 +388,16 @@ void TrainwreckExpressStyleAmplifierProcessor::buildChannel (Channel& ch)
             c.addCapacitor (sn, ch.wPP2, 2.0e-9);
         }
 
-        // Presence: a variable R + 10 nF across the primary (no NFB loop to put it in; see the doc -- estimated).
+        // Concorde Presence: a variable R + 10 nF across the primary (no NFB loop is documented to put it in -- estimated).
+        if (s.concorde)
         {
             const auto pn = c.addNode();
             ch.rPresence = c.addResistor (ch.wPP1, pn, 20.0e3);
             c.addCapacitor (pn, ch.wPP2, 10.0e-9);
         }
 
-        // Output transformer: centre tap on the plate rail, 16 ohm tap. No feedback is taken from the secondary, so its
-        // winding sense only sets the output's absolute polarity, not stability.
+        // Output transformer: centre tap on the plate rail, 16 ohm tap. Same winding sense as the Super Lead, whose PI and
+        // feedback node are wired the same way: plate A's half against the secondary makes the loop negative.
         const auto a1 = c.addNode(), a2 = c.addNode(), sw = c.addNode();
         c.addResistor (rail, a1, primaryHalfResistance);
         c.addResistor (rail, a2, primaryHalfResistance);
@@ -412,6 +422,19 @@ void TrainwreckExpressStyleAmplifierProcessor::buildChannel (Channel& ch)
             ch.grpSpkLp = c.addCoupledInductors ({ { nbb, gnd } }, { sm.lp });
             ch.capSpkCp = c.addCapacitor (nbb, gnd, sm.cp);
         }
+        if (! s.concorde)
+        {
+            // Express NFB: 100k from the 16 ohm tap into F; the 5k Presence pot from F to ground with 0.1 uF from its wiper to
+            // ground (knob up = wiper toward F = more of the top end shunted out of the feedback). The 1.5 nF is the stray
+            // pole the Super Lead / Bassman need for a stable loop with an inductive speaker at 48 kHz.
+            const auto wp = c.addNode();
+            ch.rFeedback = c.addResistor (ch.wOut, ch.wFeedback, feedbackResistor);
+            ch.rPresTop = c.addResistor (ch.wFeedback, wp, 2.5e3);
+            ch.rPresBottom = c.addResistor (wp, gnd, 2.5e3);
+            c.addCapacitor (wp, gnd, 0.1e-6);
+            c.addCapacitor (ch.wFeedback, gnd, 1.5e-9);
+            c.setInitialGuess (ch.wFeedback, 1.0);
+        }
         c.setInitialGuess (a1, s.railPlates);
         c.setInitialGuess (a2, s.railPlates);
         }
@@ -426,8 +449,11 @@ void TrainwreckExpressStyleAmplifierProcessor::updatePots (const Knobs& k)
     const double bass = juce::jmax (1.0, 250.0e3 * k.bass);
     const double mid = juce::jmax (1.0, 25.0e3 * k.middle);
     const double volBottom = juce::jmax (1.0, 1.0e6 * pots::audio (k.volume));
-    // Presence knob up = more series R = less HF shunted off the primary.
+    // Concorde: Presence knob up = more series R = less HF shunted off the primary. Express: the 5k linear pot in the
+    // feedback leg, wiper toward F as the knob rises.
     const double presenceR = 300.0 + 60.0e3 * k.presence * k.presence;
+    const double presTop = juce::jmax (1.0, 5.0e3 * (1.0 - k.presence));
+    const double presBottom = juce::jmax (1.0, 5.0e3 * k.presence);
     // Hi-Cut knob up = less series R = more HF shunted between the PI outputs.
     const double hiCutR = 2.0e3 + 1.0e6 * pots::audio (1.0 - k.hiCut);
     const double biasVolts = s.biasNominal - s.biasSpan * (1.0 - 2.0 * k.bias); // knob up = hotter (less negative)
@@ -443,7 +469,13 @@ void TrainwreckExpressStyleAmplifierProcessor::updatePots (const Knobs& k)
         ch.pre.setResistance (ch.rVolBot, volBottom);
         if (! reducedOrder)
         {
-            ch.power.setResistance (ch.rPresence, presenceR);
+            if (s.concorde)
+                ch.power.setResistance (ch.rPresence, presenceR);
+            else
+            {
+                ch.power.setResistance (ch.rPresTop, presTop);
+                ch.power.setResistance (ch.rPresBottom, presBottom);
+            }
             if (ch.rHiCut >= 0)
                 ch.power.setResistance (ch.rHiCut, hiCutR);
             // the bias supply sits behind 15k into a 220k || 220k grid-leak pair that draws no DC: source volts = grid volts
@@ -559,6 +591,16 @@ double TrainwreckExpressStyleAmplifierProcessor::sagRail (double envelope) const
 double TrainwreckExpressStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double driveVoltage, double bias, double feel) const noexcept
 {
     const auto& s = spec();
+    if (! s.concorde)
+    {
+        // Express: 30 % of the NFB's open-top shelf (below, in dB) acts on the drive rather than the output. The loop
+        // opens the top end inside the clipping stage, so the top end also clips earlier; all of it post-knee left the
+        // reduced path +1.9 dB too bright at moderate drive, all of it pre-knee compressed the top end at small signal
+        // (AmpFullVsReducedConsistency, DI rms 0.03 / 0.4).
+        const double twoPiOverFs = 2.0 * juce::MathConstants<double>::pi / juce::jmax (1.0, sampleRate);
+        ch.bmPreState += (1.0 - std::exp (-1800.0 * twoPiOverFs)) * (driveVoltage - ch.bmPreState);
+        driveVoltage = ch.bmPreState + bmOpenTopPre * (driveVoltage - ch.bmPreState);
+    }
     constexpr double attackMs = 8.0, releaseMs = 45.0;
     const double absDrive = std::abs (driveVoltage);
     const double tauMs = absDrive > ch.bmEnvelope ? attackMs : releaseMs;
@@ -605,12 +647,30 @@ double TrainwreckExpressStyleAmplifierProcessor::behavioralPowerStage (Channel& 
     ch.bmToneState += shelfCoeff * (blocked - ch.bmToneState);
     const double shaped = ch.bmToneState + bmShelfHfGain * (blocked - ch.bmToneState);
 
-    // Presence and (Concorde) Hi-Cut live in the removed netlist only; in reducedOrder Presence becomes a
-    // first-order HF shelf on the fitted output -- flat at the 0.5 default -- and Hi-Cut a variable
-    // top-rolloff, flat at the 0.0 default.
-    const double presAlpha = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 4500.0 / juce::jmax (1.0, sampleRate));
-    ch.bmPresState += presAlpha * (shaped - ch.bmPresState);
-    const double voiced = ch.bmPresState + (0.64 + 0.72 * juce::jlimit (0.0, 1.0, (double) lastKnobs.presence)) * (shaped - ch.bmPresState);
+    // Presence and (Concorde) Hi-Cut live in the removed netlist only. Concorde: in reducedOrder Presence becomes a
+    // first-order HF shelf on the fitted output -- flat at the 0.5 default -- and Hi-Cut a variable top-rolloff, flat
+    // at the 0.0 default. Express: the NFB-loop shelves below.
+    const double pres = juce::jlimit (0.0, 1.0, (double) lastKnobs.presence);
+    double voiced;
+    if (s.concorde)
+    {
+        const double presAlpha = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 4500.0 / juce::jmax (1.0, sampleRate));
+        ch.bmPresState += presAlpha * (shaped - ch.bmPresState);
+        voiced = ch.bmPresState + (0.64 + 0.72 * pres) * (shaped - ch.bmPresState);
+    }
+    else
+    {
+        // Express: the global NFB keeps the top end open (no primary shunt), and Presence opens the loop above a few
+        // hundred hertz. Two first-order shelves fitted to the netlist's small-signal response at Presence 0 / 0.5 / 1
+        // (TWX_FREQRESP, 60 Hz - 4.5 kHz): a fixed x2.3 above 1.8 kHz (split with the drive, see the top of this
+        // function) and x(1 + 0.6 p) above 500 Hz. Mostly on the output: all of it on the drive compresses
+        // the top end even at small signal (tried: up to +6 dB treble error at 4.5 kHz).
+        const double twoPiOverFs = 2.0 * juce::MathConstants<double>::pi / juce::jmax (1.0, sampleRate);
+        ch.bmBaseState += (1.0 - std::exp (-1800.0 * twoPiOverFs)) * (shaped - ch.bmBaseState);
+        const double opened = ch.bmBaseState + bmOpenTopPost * (shaped - ch.bmBaseState);
+        ch.bmPresState += (1.0 - std::exp (-500.0 * twoPiOverFs)) * (opened - ch.bmPresState);
+        voiced = ch.bmPresState + (1.0 + 0.6 * pres) * (opened - ch.bmPresState);
+    }
     const double cutHz = 20000.0 * std::pow (0.06, juce::jlimit (0.0, 1.0, (double) lastKnobs.hiCut));
     const double cut = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutHz / juce::jmax (1.0, sampleRate));
     ch.bmCutState += cut * (voiced - ch.bmCutState);
@@ -742,11 +802,18 @@ void TrainwreckExpressStyleAmplifierProcessor::prepare (double newSampleRate, in
         // tests can flip the static reducedOrder flag on an already-prepared amp without re-preparing.
         auto voicing = tubeamp::voicings::britishNfb;
         voicing.asym = 0.0;                // the fitted asymmetry lives in the knee's offset instead
-        voicing.presenceHz = 4500.0;       // the 'wreck's presence region -- the R+C shunt across the primary
+        voicing.presenceHz = 4500.0;       // the 'wreck's presence region (a fitted tail bump, both models)
         voicing.presenceDb = 2.5;
         voicing.presenceQ = 1.1;
         voicing.cabLpHz = 5200.0;          // open-back 4x12 on the 16 ohm tap
         voicing.cabAirHz = 9000.0;
+        if (! s.concorde)
+        {
+            // Express: the cone resonance the netlist's NFB loop still shows at the speaker terminals once the stage is
+            // driven (the DI's bass band read -2.4 dB without it).
+            voicing.resHz = 70.0;
+            voicing.resDb = 3.0;
+        }
         ch.bmTail.setCabChoices (cabParam, cabAlts);
         ch.bmTail.prepare (newSampleRate, voicing, 1.0 / outputScale);
         ch.pre.saveDynamicState (ch.preRest);
