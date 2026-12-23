@@ -108,3 +108,17 @@ the loop and the Presence were dead.
 | AmpFullVsReduced, worst band | — | 4.05 dB (bound 6) |
 
 The reduced path the app runs is unchanged; it still tracks the corrected reference within those bounds.
+
+## E01 power-solver regression correction (2026-12-22)
+
+The driven-chord lock reproduced a 5.965% full-netlist solve-failure rate (bound 2%); 7,150 power-stage failures
+and only eight preamp failures located the problem in the power circuit. Disabling feedback raised failures to 8.18%;
+freezing the supply raised them to 12.22%; a resistive speaker load reduced them to 0.50%. Isolating the reactive
+load showed the generic speaker's 1.1 mH voice-coil inductance at 16 ohms was the dominant sensitivity. A 0.3 mH
+effective inductance (scaled with nominal speaker impedance) yielded 0.734% failures, 1.15 dB worst level error and
+1.75 dB worst band-shape error in the same full-vs-reduced test. The 0.5 and 1.0 integration-theta trials did not
+solve the regression and were reverted; the original 0.9 remains.
+
+The 0.3 mH value is a model calibration from this regression, not a measured Uberschall cabinet impedance. An actual
+cabinet impedance sweep is still needed to validate physical fidelity. The production change affects the full
+netlist's speaker load; the reduced path and the test limits are unchanged.

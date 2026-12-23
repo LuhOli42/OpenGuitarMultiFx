@@ -38,17 +38,28 @@ int main (int argc, char* argv[])
 
     juce::StringArray skipCategories, nameFilters;
     int shardIndex = 0, numShards = 1;
+    bool listOnly = false;
+    const juce::int64 seed = 0x4f474d46;
 
     for (int i = 1; i < argc; ++i)
     {
-        if (juce::String (argv[i]) == "--skip-category" && i + 1 < argc)
+        if (juce::String (argv[i]) == "--list")
         {
-            skipCategories.add (argv[++i]);
+            listOnly = true;
+        }
+        else if (juce::String (argv[i]) == "--skip-category" && i + 1 < argc)
+        {
+            const juce::String category (argv[++i]);
+            if (category.isEmpty() || category.startsWithChar ('-'))
+                return 2;
+            skipCategories.add (category);
         }
         else if (juce::String (argv[i]) == "--shard" && i + 1 < argc)
         {
             const auto parts = juce::StringArray::fromTokens (juce::String (argv[++i]), "/", "");
-            if (parts.size() == 2)
+            if (parts.size() == 2 && parts[0].isNotEmpty() && parts[1].isNotEmpty()
+                && parts[0].containsOnly ("0123456789") && parts[1].containsOnly ("0123456789")
+                && parts[0].length() < 9 && parts[1].length() < 9)
             {
                 shardIndex = parts[0].getIntValue();
                 numShards = parts[1].getIntValue();
@@ -60,6 +71,11 @@ int main (int argc, char* argv[])
         }
         else
         {
+            if (juce::String (argv[i]).startsWithChar ('-') || juce::String (argv[i]).isEmpty())
+            {
+                juce::Logger::writeToLog ("Unknown or incomplete argument: " + juce::String (argv[i]));
+                return 2;
+            }
             nameFilters.add (argv[i]);
         }
     }
@@ -84,7 +100,7 @@ int main (int argc, char* argv[])
         selected.add (test);
     }
 
-    if (numShards > 1)
+    // Always sort, so a filtered run and its shard have the same relative order.
     {
         // Sort by name first: registration order is link-order dependent,
         // so a fixed ordering is the only way to keep a suite on the same
@@ -98,7 +114,18 @@ int main (int argc, char* argv[])
             selected.add (sorted[i]);
     }
 
-    runner.runTests (selected);
+    if (selected.isEmpty())
+    {
+        juce::Logger::writeToLog ("No test suites selected; refusing a false green result.");
+        return 2;
+    }
+    juce::Logger::writeToLog ("Selected " + juce::String (selected.size()) + " suite(s); seed " + juce::String (seed));
+    for (auto* test : selected)
+        juce::Logger::writeToLog ("SUITE " + test->getName() + " [" + test->getCategory() + "]");
+    if (listOnly)
+        return 0;
+
+    runner.runTests (selected, seed);
 
     int numFailures = 0;
     for (int i = 0; i < runner.getNumResults(); ++i)

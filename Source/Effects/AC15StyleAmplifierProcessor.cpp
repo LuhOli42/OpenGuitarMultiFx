@@ -487,7 +487,10 @@ double AC15StyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double to
 
     const double shelfCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmShelfHz / juce::jmax (1.0, sampleRate));
     ch.bmToneState += shelfCoeff * (raw - ch.bmToneState);
-    ch.bmOutput = bmLevelTrim * ch.bmTail.process (ch.bmToneState + bmShelfHfGain * (raw - ch.bmToneState));
+    // The fixed shelf missed the full-netlist response at both quiet and driven chord levels.
+    // Use the already-smoothed drive envelope to fit that level-dependent difference.
+    const double hfGain = 1.16 - 0.42 * ch.bmEnvelope / (ch.bmEnvelope + 2.0);
+    ch.bmOutput = bmLevelTrim * ch.bmTail.process (ch.bmToneState + hfGain * (raw - ch.bmToneState));
     return ch.bmOutput;
 }
 

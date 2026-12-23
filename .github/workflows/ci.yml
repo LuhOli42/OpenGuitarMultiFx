@@ -32,6 +32,11 @@ on:
   pull_request:
     paths-ignore: ['docs/**', '**.md']
   workflow_dispatch:
+    inputs:
+      extended_dsp:
+        description: 'Run all native DSP correctness shards (known failures remain failures)'
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -93,6 +98,13 @@ jobs:
               NodalCircuit OversampledEffect SuperLeadStyleAmplifier \
               TubeScreamerStyleOverdrive AmpSmooth BleMidiParser \
               SceneMidi BypassPedalXml
+          set +e
+          docker run --rm -v "$PWD:/src" -w /src ogmfx-toolchain:latest \
+            ./build-x86_64/Tests/OpenGuitarMultiFx_Tests_artefacts/Release/OpenGuitarMultiFx_Tests \
+              --list __deliberately_empty_selection__
+          selection_status=$?
+          set -e
+          test "$selection_status" -eq 2
 
       - name: Smoke test (aarch64 — light suites under qemu)
         if: matrix.arch == 'aarch64'
@@ -102,6 +114,50 @@ jobs:
               -E OGMFX_TESTS_UNDER_EMULATION=1 \
               ./build-aarch64/Tests/OpenGuitarMultiFx_Tests_artefacts/Release/OpenGuitarMultiFx_Tests \
                 SignalGraph DeferredReclaimer ParameterManager
+
+      - name: Offline fidelity smoke measurements
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 10
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src ogmfx-toolchain:latest bash -ec '
+            python3 -m unittest discover -s tools/fidelity -p "test_*.py"
+            python3 tools/fidelity/lab.py corpus /src/fidelity-artifacts/corpus
+            python3 tools/fidelity/lab.py run \
+              --manifest /src/fidelity-artifacts/corpus/manifest.json \
+              --matrix tools/fidelity/smoke.json \
+              --renderer build-x86_64/Tests/OpenGuitarMultiFx_RenderFx_artefacts/Release/OpenGuitarMultiFx_RenderFx \
+              --out /src/fidelity-artifacts/render
+          '
+
+      - name: Preserve fidelity WAVs and reports
+        if: always() && matrix.arch == 'x86_64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fidelity-smoke-measurements
+          path: fidelity-artifacts/
+          retention-days: 14
+
+      - name: Extended native DSP correctness
+        if: matrix.arch == 'x86_64' && inputs.extended_dsp
+        timeout-minutes: 90
+        run: |
+          mkdir -p fidelity-logs
+          failed=0
+          for shard in $(seq 0 15); do
+            docker run --rm -v "$PWD:/src" -w /src ogmfx-toolchain:latest \
+              ./build-x86_64/Tests/OpenGuitarMultiFx_Tests_artefacts/Release/OpenGuitarMultiFx_Tests \
+                --skip-category Bench --shard "$shard/16" \
+                > "fidelity-logs/shard-$shard.log" 2>&1 || failed=1
+          done
+          exit "$failed"
+
+      - name: Preserve extended DSP logs
+        if: always() && matrix.arch == 'x86_64' && inputs.extended_dsp
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-dsp-correctness-logs
+          path: fidelity-logs/
+          retention-days: 14
 
       - name: Upload app binary (aarch64 for on-board testing; x86_64 for --window-snapshot UI checks on the PC)
         uses: actions/upload-artifact@v4

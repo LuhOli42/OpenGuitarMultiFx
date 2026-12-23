@@ -315,6 +315,7 @@ int main (int argc, char* argv[])
 
     auto quality = EffectRegistry::OversamplingQuality::high;
     int repeats = 1;
+    int renderBlock = 512;
     juce::Array<std::pair<juce::String, double>> assignments;
     juce::String modelPath, model2Path;
     for (int i = 3; i < args.size(); ++i)
@@ -331,6 +332,11 @@ int main (int argc, char* argv[])
         else if (a.startsWithIgnoreCase ("--quality="))
         {
             const auto v = a.fromLastOccurrenceOf ("=", false, false).toLowerCase();
+            if (v != "eco" && v != "balanced" && v != "high" && v != "reduced")
+            {
+                std::cerr << "invalid quality: " << v << "\n";
+                return 2;
+            }
             quality = v.startsWith ("eco") || v.startsWith ("red") ? EffectRegistry::OversamplingQuality::eco // "reduced" = the A7S tier
                     : v.startsWith ("bal") ? EffectRegistry::OversamplingQuality::balanced
                     : EffectRegistry::OversamplingQuality::high;
@@ -338,6 +344,14 @@ int main (int argc, char* argv[])
         else if (a.startsWithIgnoreCase ("--repeat="))
         {
             repeats = juce::jmax (1, a.fromLastOccurrenceOf ("=", false, false).getIntValue());
+        }
+        else if (a.startsWithIgnoreCase ("--block="))
+        {
+            const auto value = a.fromLastOccurrenceOf ("=", false, false);
+            if (value.isEmpty() || ! value.containsOnly ("0123456789") || value.length() > 5
+                || value.getIntValue() < 1 || value.getIntValue() > 16384)
+                return 2;
+            renderBlock = value.getIntValue();
         }
         else if (a.containsChar ('='))
         {
@@ -367,7 +381,10 @@ int main (int argc, char* argv[])
         for (auto& fx : chain)
             matched = assignParam (*fx, name, value) || matched;
         if (! matched)
+        {
             std::cerr << "warning: no parameter matched '" << name << "'\n";
+            return 2;
+        }
     }
 
     if (modelPath.isNotEmpty())
@@ -389,7 +406,7 @@ int main (int argc, char* argv[])
     juce::AudioBuffer<float> buf (chs, n);
     reader->read (&buf, 0, n, 0, true, true);
 
-    const int block = 512;
+    const int block = renderBlock;
     for (auto& fx : chain)
         fx->prepare (reader->sampleRate, block, chs);
 
@@ -418,10 +435,11 @@ int main (int argc, char* argv[])
     if (os == nullptr) { std::cerr << "cannot write " << outFile.getFullPathName() << "\n"; return 1; }
     juce::WavAudioFormat wav;
     std::unique_ptr<juce::AudioFormatWriter> w (
-        wav.createWriterFor (os.get(), reader->sampleRate, (unsigned) chs, 24, {}, 0));
+        wav.createWriterFor (os.get(), reader->sampleRate, (unsigned) chs, 32, {}, 0));
     if (w == nullptr) { std::cerr << "cannot create wav writer\n"; return 1; }
     os.release();
-    w->writeFromAudioSampleBuffer (buf, 0, n);
+    if (! w->writeFromAudioSampleBuffer (buf, 0, n))
+        return 1;
 
     float peak = buf.getMagnitude (0, 0, n);
     std::cout << args[2] << " | " << inFile.getFileName() << " -> " << outFile.getFileName()

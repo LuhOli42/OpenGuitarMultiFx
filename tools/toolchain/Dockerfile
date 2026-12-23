@@ -59,6 +59,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ccache \
  && rm -rf /var/lib/apt/lists/*
 
+# Offline fidelity reports run only on the native CI leg; no Python enters the app.
+RUN if [ "$TARGET" = "x86_64" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends \
+        python3-numpy python3-scipy \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 # Cross compilers + qemu: only the aarch64 image needs them (the slim
 # x86_64 image never cross-compiles or runs arm64 binaries). qemu lives
 # here rather than in the sysroot because CMAKE_CROSSCOMPILING_EMULATOR

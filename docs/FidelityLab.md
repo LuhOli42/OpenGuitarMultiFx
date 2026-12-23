@@ -1,0 +1,155 @@
+# E01 fidelity lab
+
+Offline tooling lives in `tools/fidelity`; it never runs on the audio thread.
+Dependencies: Python, NumPy and SciPy. The pinned
+`tools/fidelity/requirements.txt` is the Python 3.11 CI environment; the local
+pilot used Python 3.14 / NumPy 2.5.3 / SciPy 1.18.1. Reports record actual
+versions; do not assume numerical equivalence across environments.
+
+```sh
+python3 tools/fidelity/lab.py corpus /tmp/ogmfx-corpus
+python3 tools/fidelity/lab.py validate /tmp/ogmfx-corpus/manifest.json
+python3 tools/fidelity/lab.py run \
+  --manifest /tmp/ogmfx-corpus/manifest.json \
+  --matrix tools/fidelity/smoke.json \
+  --renderer build/Tests/OpenGuitarMultiFx_RenderFx_artefacts/Release/OpenGuitarMultiFx_RenderFx \
+  --out /tmp/ogmfx-measurements
+python3 -m unittest discover -s tools/fidelity -p 'test_*.py'
+```
+
+The corpus contains deterministic silence, sine, two-tone, burst, sweep, noise,
+impulse and step probes, plus available attributed DI fixtures. The manifest
+records sample rate, length, channels, SHA-256, source, license, split and known
+calibration. Validation rejects modified files. Generated and downloaded inputs
+are currently validation-only: do not use them to fit model coefficients.
+
+Downloaded single-coil and humbucker notes are licensed CC BY 4.0; see the
+README beside each WAV under `Tests/fixtures/di`. These isolated notes do not
+cover chords, palm-muting, pick-strength variation or guitar-volume sweeps.
+They have no known voltage calibration; EGFxSet additionally normalized its
+recordings at source. Do not use either to claim physical breakup accuracy.
+
+A matrix selects effects by registry key, parameters, quality, block size,
+sample rate, explicit input gain, optional crop, and optional 2/4/8x reference.
+Outputs are float WAV to preserve values above full scale. Reports retain raw
+levels, peaks, DC, envelope, band energy, coherent THD/even/odd and two-tone IMD.
+Stereo channels are measured independently. Full-scale excursions are reported,
+not silently normalized. JSON records renderer hash, source hashes, commit,
+tracked diff hash, resolved parameters and command; logs are kept per render.
+Untracked source changes are not represented by the tracked diff hash.
+
+Nonharmonic spectral energy is not an alias-only metric: noise and time-varying
+behavior also contribute. The high-rate reference residual includes phase and
+latency; it is not automatically a fidelity score. Physical residuals preserve
+level differences; listening residuals apply a separately reported RMS gain.
+Burst envelope traces support attack/recovery inspection, not a fitted time
+constant. No perceptual acceptance threshold has yet been established.
+
+For an explicit RMS/peak/band regression budget:
+
+```sh
+python3 tools/fidelity/lab.py compare baseline/report.json candidate/report.json --tolerance-db 0.1
+```
+
+The number above is an example, not an accepted sonic tolerance. Comparison
+requires matching manifests, matrices, inputs, configurations and job sets.
+Band energy detects coarse spectral changes even at equal RMS. The `--limits` mode additionally supports explicit per-job numeric metric
+paths, including THD/IMD/DC, with a required reason for each budget. Envelope
+and residual acceptance policies remain to be established.
+Review and justify budgets before checking in a baseline; never overwrite a
+baseline merely because a candidate failed.
+
+The native test runner sorts suite names, fixes its seed, prints selection,
+provides `--list`, and rejects empty filters/shards. `--shard i/n` is zero-based.
+The measurement-math workflow runs analytical tests on PRs; the native CI
+leg also renders the smoke matrix and uploads WAVs/JSON/logs, including failed
+measurement artifacts. Both workflows record or pin Python dependencies; manual `extended_dsp` on the main CI workflow runs 16 native correctness
+shards, excludes only Bench, and uploads logs even on failure. This remote
+workflow has not yet been executed. A local pilot baseline is versioned under `tools/fidelity/baselines`;
+reviewed physical/perceptual and cross-platform allowances remain outstanding.
+
+Known failures reproduced before these changes: AC15 full/reduced band error
+about 2.187 dB against a 2 dB bound; Uberschall full solver failure fraction
+about 0.05965 against 0.02. The AC15 reduced-stage shelf now follows its drive
+envelope; the Uberschall full-stage speaker load uses a calibrated effective
+voice-coil inductance. On 2026-12-22, the targeted full-vs-reduced test passed:
+AC15 worst level/band errors 1.89/1.97 dB (bounds 2.5/2.0), Uberschall
+1.15/1.75 dB (bounds 2.0/6.0) with a driven full-solver failure fraction
+0.007342 (bound 0.02). No thresholds were relaxed. These are internal-model
+comparisons, not external amplifier measurements. The complete 37-amp
+AmpFullVsReducedConsistency suite and AmpReferenceHealth also passed on the
+final build. InputSource was removed
+from the generic Mix law because it mixes external device input;
+DeviceIoProcessors verifies its actual routing/mix contract. The full MixLaw
+suite and DeviceIoProcessors suite both passed on 2026-12-22 after the fix.
+
+For listening validation, randomize A/B labels, preserve a physical-level pair
+and a separately level-matched pair, document playback chain and listener,
+and record audible differences before revealing labels. Human listening and
+real-hardware electrical calibration remain required; automated metrics do
+not certify that a model matches an amplifier or pedal.
+
+## Local validation evidence (2026-12-13)
+
+Base commit: `9bc4a046303d724d2a0829b79be8dd94cefa6cd4`; local uncommitted changes.
+Renderer SHA-256: `76df0d29bcabf291be4b53be10dbd6887f9eb39b5610dc99745faff826aa1e28`.
+
+Six matrix renders repeated with identical output SHA-256 hashes (6/6).
+RMS, peak and band drift checks passed at 0.000001 dB; this is a same-machine
+repeatability check, not a proposed cross-platform or audible threshold.
+
+| Job | RMS dBFS | Peak dBFS |
+|---|---:|---:|
+| ts-low | -21.71470 | -18.43456 |
+| ts-hot | -14.19514 | -10.57990 |
+| ts-imd | -18.50930 | -13.74009 |
+| ts-silence | -222.63396 | -222.63396 |
+| ts-single-coil-note | -23.54568 | -6.22152 |
+| ts-humbucker-note | -25.80346 | -14.04553 |
+
+DeviceIoProcessors passed on 2026-12-13 and 2026-12-22; MixLaw passed
+on 2026-12-22. Invalid filter, malformed shard and unknown-option
+checks returned exit 2. Analytical tests cover cubic THD, equal-RMS spectral
+changes, silence/nonfinite inputs, physical versus listening gain, corpus
+integrity and report regression/missing-job handling.
+
+## Prepare a listening pair
+
+```sh
+python3 tools/fidelity/lab.py listen reference.wav candidate.wav --out /tmp/ab-pair --seed 42
+```
+
+This writes randomly assigned A/B physical originals, separate RMS-matched
+float WAVs, a listening-notes template and `reveal.json`. Keep the reveal file
+closed until observations are recorded. The matched pair gets a common gain
+if needed for 1 dB of peak headroom; all gains are recorded. Physical originals
+remain byte-identical, including any excursions above full scale. Inputs must
+have identical rate, duration and channel count. No phase/latency alignment or
+perceptual loudness model is applied. Identical-input generation was exercised
+as a harness check; it is not a completed listening evaluation.
+
+The extended matrix (`--matrix tools/fidelity/extended.json`) covers TS808,
+DS-1, Big Muff, Fuzz Face, AC15 and Uberschall, each with two sine levels,
+two-tone, burst, silence, single-coil DI and humbucker DI. All 42 renders
+completed locally. Successful measurement does not imply a physically faithful
+model. The AC15/Uberschall full-versus-reduced checks were repaired and rerun
+separately on 2026-12-22; no listening or measured-hardware comparison followed.
+
+The 42 extended renders repeated with identical output hashes (42/42). The
+versioned local pilot and its zero-drift limits passed against the independent
+repeat. See `tools/fidelity/baselines/README.md` for scope and commands.
+
+After the AC15/Uberschall corrections, a new 42-job extended render repeated with
+identical output hashes (42/42). It changed seven
+output hashes, all AC15. The Uberschall renderer uses the reduced path, so its
+full-netlist speaker-load correction does not change those jobs. Against the
+pre-correction pilot, AC15 RMS changes range from +0.287 to +1.337 dB on the
+non-silent jobs; the silence change is +1.456 dB around -168 dBFS. The pilot's
+zero-drift comparison therefore fails as intended. Keep the old baseline until
+the audible and physical effects are reviewed; it is not a current acceptance
+target for AC15. An anonymized, level-matched single-coil A/B pair was prepared
+locally, but no human listening result has been recorded.
+
+Runner selection was also checked across four shards: all 188 registered
+suites appeared exactly once, with no missing suites. A deliberately empty
+shard returned exit 2. This verifies selection, not execution of all 188 suites.

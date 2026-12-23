@@ -57,12 +57,11 @@ public:
     // Refit 2026-11-01 after the EL84 kg1 correction (570 -> 1140) and the PI fix (grid leaks to the tail tap): the
     // PI now has its real gain (+18 dB) and the stage reaches the AC15's real ~20 V rms instead of ~7.
     static constexpr double bmGain0 = 64.0;
-    static constexpr double bmLevelTrim = 0.72;
+    static constexpr double bmLevelTrim = 0.70;
     static constexpr double bmYmax = 0.10;
     static constexpr double bmKneeN = 1.9;
     static inline bool kneeAdaa = true; // E02.1: ADAA on the power knee (KneeAdaa.h); tests A/B it
     static constexpr double bmShelfHz = 120.0;
-    static constexpr double bmShelfHfGain = 0.95;
 
     // ---- diagnostics for tests ----
     bool dcConverged() const noexcept { return dcOk; }

@@ -235,6 +235,10 @@ public:
                                  + " failRate " + juce::String (amp.getSolveFailureRate(), 6);
                 if constexpr (requires { amp.debugSanityRejects(); })
                     dbg += " sanityRejects " + juce::String (amp.debugSanityRejects());
+                if constexpr (requires { amp.debugPreFailures(); })
+                    dbg += " preFailures " + juce::String (amp.debugPreFailures());
+                if constexpr (requires { amp.debugPowerFailures(); })
+                    dbg += " powerFailures " + juce::String (amp.debugPowerFailures());
                 if constexpr (requires { amp.debugWorstSaneVolts(); })
                     dbg += " worstSaneV " + juce::String (amp.debugWorstSaneVolts(), 1);
                 if constexpr (requires { amp.debugRecoveries(); })

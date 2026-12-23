@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "id": "ts-low",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-low",
+      "quality": "high",
+      "block": 128
+    },
+    {
+      "id": "ts-hot",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "quality": "high",
+      "block": 128,
+      "reference_factor": 4
+    },
+    {
+      "id": "ts-imd",
+      "effect": "TS808StyleOverdrive",
+      "input": "two-tone",
+      "quality": "high",
+      "block": 128
+    },
+    {
+      "id": "ts-silence",
+      "effect": "TS808StyleOverdrive",
+      "input": "silence",
+      "block": 64
+    },
+    {
+      "id": "ts-single-coil-note",
+      "effect": "TS808StyleOverdrive",
+      "input": "single-coil-note",
+      "sample_rate": 48000,
+      "quality": "high",
+      "block": 128
+    },
+    {
+      "id": "ts-humbucker-note",
+      "effect": "TS808StyleOverdrive",
+      "input": "humbucker-note",
+      "sample_rate": 48000,
+      "quality": "high",
+      "block": 128
+    }
+  ]
+}

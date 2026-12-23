@@ -279,6 +279,11 @@ public:
         beginTest ("every effect with a Mix knob: Mix 0 is the input at unity, Mix 1 is about as loud as the input");
         for (const auto& key : registry.getRegisteredNames())
         {
+            // This mixes an external device/line input, not the processed copy of
+            // the chain. DeviceIoProcessorTests supplies the real graph I/O context;
+            // without that context Mix=1 correctly produces silence.
+            if (key == "InputSource")
+                continue;
             auto fx = registry.create (key);
             if (fx == nullptr || fx->getParameters() == nullptr)
                 continue;

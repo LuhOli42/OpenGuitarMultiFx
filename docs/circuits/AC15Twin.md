@@ -158,3 +158,16 @@ The reduced path was refitted: `bmGain0` 64, `bmYmax` 0.10, knee 1.9, level trim
 
 Gap: at small signals the reduced curve distorts more than the full stage (Volume 0.5 at 0.05 V: ~3.9 % vs 0.8 %).
 The full stage now has headroom up to power clipping; the fitted knee compresses earlier.
+
+## E01 regression correction (2026-12-22)
+
+The locked chord test had drifted to a 2.187 dB band-shape error against its 2.0 dB bound. A fixed HF shelf could not
+bring both quiet and driven chords inside the bound: increasing it helped the quiet treble but worsened the driven
+midrange. The reduced stage now uses its existing drive envelope for the shelf gain
+(`1.16 - 0.42 * envelope / (envelope + 2)`), with a 0.70 output trim to balance chord and sine levels. The full
+netlist and the test bounds are unchanged.
+
+At 48 kHz, the two chord levels now have level errors of 1.89 and 1.53 dB, and band-shape errors of 1.97 and 1.94 dB.
+The AC15 processor suite's seven-level 100 Hz sweep also passes, with its largest absolute level difference 1.53 dB
+(2 dB bound). The small-signal distortion gap above remains unverified by this correction. This is an internal
+full-versus-reduced fit, not a comparison with a measured AC15 recording.

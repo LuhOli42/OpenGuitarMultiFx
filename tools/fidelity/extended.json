@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "id": "TS808StyleOverdrive-sine-low",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-low",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "TS808StyleOverdrive-sine-hot",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "TS808StyleOverdrive-two-tone",
+      "effect": "TS808StyleOverdrive",
+      "input": "two-tone",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "TS808StyleOverdrive-burst",
+      "effect": "TS808StyleOverdrive",
+      "input": "burst",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "TS808StyleOverdrive-silence",
+      "effect": "TS808StyleOverdrive",
+      "input": "silence",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "TS808StyleOverdrive-single-coil-note",
+      "effect": "TS808StyleOverdrive",
+      "input": "single-coil-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "TS808StyleOverdrive-humbucker-note",
+      "effect": "TS808StyleOverdrive",
+      "input": "humbucker-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "DS1StyleDistortion-sine-low",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-low",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "DS1StyleDistortion-sine-hot",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "DS1StyleDistortion-two-tone",
+      "effect": "DS1StyleDistortion",
+      "input": "two-tone",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "DS1StyleDistortion-burst",
+      "effect": "DS1StyleDistortion",
+      "input": "burst",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "DS1StyleDistortion-silence",
+      "effect": "DS1StyleDistortion",
+      "input": "silence",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "DS1StyleDistortion-single-coil-note",
+      "effect": "DS1StyleDistortion",
+      "input": "single-coil-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "DS1StyleDistortion-humbucker-note",
+      "effect": "DS1StyleDistortion",
+      "input": "humbucker-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BigMuffStyleFuzz-sine-low",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-low",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BigMuffStyleFuzz-sine-hot",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BigMuffStyleFuzz-two-tone",
+      "effect": "BigMuffStyleFuzz",
+      "input": "two-tone",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BigMuffStyleFuzz-burst",
+      "effect": "BigMuffStyleFuzz",
+      "input": "burst",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BigMuffStyleFuzz-silence",
+      "effect": "BigMuffStyleFuzz",
+      "input": "silence",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BigMuffStyleFuzz-single-coil-note",
+      "effect": "BigMuffStyleFuzz",
+      "input": "single-coil-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BigMuffStyleFuzz-humbucker-note",
+      "effect": "BigMuffStyleFuzz",
+      "input": "humbucker-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-sine-low",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-low",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-sine-hot",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-two-tone",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "two-tone",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-burst",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "burst",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-silence",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "silence",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-single-coil-note",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "single-coil-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-humbucker-note",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "humbucker-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "AC15StyleAmplifier-sine-low",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-low",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "AC15StyleAmplifier-sine-hot",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "AC15StyleAmplifier-two-tone",
+      "effect": "AC15StyleAmplifier",
+      "input": "two-tone",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "AC15StyleAmplifier-burst",
+      "effect": "AC15StyleAmplifier",
+      "input": "burst",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "AC15StyleAmplifier-silence",
+      "effect": "AC15StyleAmplifier",
+      "input": "silence",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "AC15StyleAmplifier-single-coil-note",
+      "effect": "AC15StyleAmplifier",
+      "input": "single-coil-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "AC15StyleAmplifier-humbucker-note",
+      "effect": "AC15StyleAmplifier",
+      "input": "humbucker-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-sine-low",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-low",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-sine-hot",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-two-tone",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "two-tone",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-burst",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "burst",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-silence",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "silence",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-single-coil-note",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "single-coil-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-humbucker-note",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "humbucker-note",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    }
+  ]
+}
