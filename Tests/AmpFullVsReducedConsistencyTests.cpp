@@ -553,10 +553,101 @@ public:
     }
 
 
+    /** E03.1 dynamics mode (AMP_DYNAMICS_SEQ=1, dev only): weak - strong - weak - pause - weak on a G3 sine, full netlist
+        vs reducedOrder, the output envelope in 10 ms RMS windows. A static curve gets steady-state level right and still
+        misses how the amp answers the pick: the strong note's attack, the weak note's recovery after it (sag, bias shift,
+        blocking) and the first note after a pause. One parseable line per mode; AMP_SEQ="weak,strong" overrides the levels
+        (input volts peak, default 0.05,0.6). */
+    template <typename Amp>
+    void dynamicsAmp (const char* ampName)
+    {
+        double weak = 0.05, strong = 0.6;
+        if (const char* seq = std::getenv ("AMP_SEQ"))
+        {
+            const auto t = juce::StringArray::fromTokens (seq, ",", "");
+            weak = t[0].getDoubleValue();
+            strong = t[1].getDoubleValue();
+        }
+        const double f0 = 196.0;
+        struct Seg { double seconds, level; };
+        const Seg segs[] = { { 1.0, weak }, { 0.4, strong }, { 1.2, weak }, { 0.3, 0.0 }, { 0.5, weak } };
+        std::vector<float> in;
+        std::vector<double> starts;
+        double ph = 0.0;
+        for (const auto& sg : segs)
+        {
+            starts.push_back ((double) in.size() / sr);
+            const auto n = (size_t) (sg.seconds * sr);
+            for (size_t i = 0; i < n; ++i)
+            {
+                in.push_back ((float) (sg.level * std::sin (ph)));
+                ph += 2.0 * juce::MathConstants<double>::pi * f0 / sr;
+            }
+        }
+        const int win = (int) (0.01 * sr);
+        const auto envelope = [&] (const std::vector<float>& y)
+        {
+            std::vector<double> e;
+            for (size_t n0 = 0; n0 + (size_t) win <= y.size(); n0 += (size_t) win)
+            {
+                double ss = 0.0;
+                for (int i = 0; i < win; ++i)
+                    ss += (double) y[n0 + (size_t) i] * y[n0 + (size_t) i];
+                e.push_back (10.0 * std::log10 (ss / win + 1.0e-20));
+            }
+            return e;
+        };
+        const auto at = [&] (const std::vector<double>& e, double t0, double t1)
+        {
+            double ss = 0.0;
+            int c = 0;
+            for (int k = (int) (t0 / 0.01); k < (int) (t1 / 0.01) && k < (int) e.size(); ++k, ++c)
+                ss += std::pow (10.0, e[(size_t) k] / 10.0);
+            return 10.0 * std::log10 (ss / juce::jmax (1, c) + 1.0e-20);
+        };
+        std::vector<double> env[2];
+        // AMP_WARM=0.05 keeps the comparison on the sequence itself (renderMode loops the input while warming).
+        for (int red = 0; red < 2; ++red)
+            env[red] = envelope (renderMode<Amp> (in, sr, red == 1, nullptr));
+        const double tStrong = starts[1], tWeak2 = starts[2], tPause = starts[3], tWeak3 = starts[4];
+        double rmsErr = 0.0;
+        int nErr = 0;
+        const double offset = at (env[1], 0.5, tStrong) - at (env[0], 0.5, tStrong); // align on the first weak note
+        for (size_t k = 50; k < env[0].size() && k < env[1].size(); ++k)
+            if ((double) k * 0.01 < tPause || (double) k * 0.01 >= tWeak3)
+            {
+                rmsErr += juce::square (env[1][k] - offset - env[0][k]);
+                ++nErr;
+            }
+        for (int red = 0; red < 2; ++red)
+        {
+            const auto& e = env[red];
+            const double pre = at (e, tStrong - 0.2, tStrong);
+            const double steadyStrong = at (e, tStrong + 0.2, tWeak2);
+            const double attack = at (e, tStrong, tStrong + 0.02) - steadyStrong;
+            const double dip = at (e, tWeak2 + 0.05, tWeak2 + 0.15) - pre;
+            const double late = at (e, tWeak2 + 0.8, tPause) - pre;
+            double recoverMs = -1.0;
+            for (int k = (int) (tWeak2 / 0.01) + 2; k < (int) (tPause / 0.01) && k < (int) e.size(); ++k)
+                if (std::abs (e[(size_t) k] - pre) < 1.0)
+                {
+                    recoverMs = 1000.0 * ((double) k * 0.01 - tWeak2);
+                    break;
+                }
+            const double afterPause = at (e, tWeak3, tWeak3 + 0.03) - pre;
+            logMessage ("DYNSEQ " + juce::String (ampName) + (red ? " red " : " full") + " weak " + juce::String (pre, 1)
+                        + " strong " + juce::String (steadyStrong - pre, 1) + " attack " + juce::String (attack, 2)
+                        + " dip " + juce::String (dip, 2) + " recover_ms " + juce::String (recoverMs, 0)
+                        + " late " + juce::String (late, 2) + " after_pause " + juce::String (afterPause, 2)
+                        + (red ? " env_err " + juce::String (std::sqrt (rmsErr / juce::jmax (1, nErr)), 2) : juce::String()));
+        }
+    }
+
     void runTest() override
     {
         juce::ScopedNoDenormals noDenormals;
         const bool sweep = std::getenv ("AMP_SWEEP") != nullptr;
+        const bool dynSeq = std::getenv ("AMP_DYNAMICS_SEQ") != nullptr;
         const juce::String only = std::getenv ("AMP_ONLY") != nullptr ? std::getenv ("AMP_ONLY") : "";
         const auto wanted = [&] (const char* n)
         {
@@ -568,13 +659,15 @@ public:
             return false;
         };
 
-        if (sweep)
+        if (dynSeq)
+            beginTest ("dynamics: weak - strong - weak - pause, full netlist vs reducedOrder (dev only)");
+        else if (sweep)
             beginTest ("sweep: every reducedOrder amp vs its full netlist (DI drive sweep + THD)");
         else
             beginTest ("every reducedOrder amp tracks its full-netlist reference within the locked bounds");
 
 #define AMP_ENTRY(shortName, AmpClass) \
-        if (wanted (shortName)) { if (sweep) sweepAmp<AmpClass> (shortName); else lockAmp<AmpClass> (shortName); }
+        if (wanted (shortName)) { if (dynSeq) dynamicsAmp<AmpClass> (shortName); else if (sweep) sweepAmp<AmpClass> (shortName); else lockAmp<AmpClass> (shortName); }
 
         AMP_ENTRY ("superlead",   SuperLeadStyleAmplifierProcessor)
         AMP_ENTRY ("bassman",     BassmanStyleAmplifierProcessor)

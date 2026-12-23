@@ -76,7 +76,7 @@ public:
             {
                 const long long total = (long long) (1.5 * sr);
                 const long long measureFrom = total - (long long) (0.1 * sr);
-                double drivePeak = 0.0, outPeak = 0.0, outSumSq = 0.0;
+                double drivePeak = 0.0, outPeak = 0.0, outSumSq = 0.0, gridSum = 0.0, gridMin = 0.0, gridMax = -1.0e9;
                 long long n2 = 0;
                 juce::AudioBuffer<float> one (2, 1);
                 for (long long n = 0; n < total; ++n)
@@ -91,12 +91,19 @@ public:
                         const double y = amp.debugVoltage (P::speaker);
                         outPeak = juce::jmax (outPeak, std::abs (y));
                         outSumSq += y * y;
+                        const double vg = amp.debugVoltage (P::powerGridA);
+                        gridSum += vg;
+                        gridMin = juce::jmin (gridMin, vg);
+                        gridMax = juce::jmax (gridMax, vg);
                         ++n2;
                     }
                 }
                 logMessage ("powercal drive_pk=" + juce::String (drivePeak, 6) + " out_pk=" + juce::String (outPeak, 4)
                             + " out_rms=" + juce::String (std::sqrt (outSumSq / (double) juce::jmax (1LL, n2)), 4)
                             + " rail=" + juce::String (amp.railPlates(), 2)
+                            + " grid_mean=" + juce::String (gridSum / (double) juce::jmax (1LL, n2), 2)
+                            + " grid_max=" + juce::String (gridMax, 2)
+                            + " ipA=" + juce::String (amp.plateCurrentA() * 1000.0, 1)
                             + " fails=" + juce::String (amp.getSolveFailureRate(), 6));
             }
         }
