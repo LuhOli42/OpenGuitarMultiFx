@@ -330,6 +330,8 @@ def compare_reports(baseline, candidate, tolerance_db):
             raise ValueError(f"incompatible {field}")
     before = {r['id']: r for r in baseline['jobs']}
     after = {r['id']: r for r in candidate['jobs']}
+    if len(before) != len(baseline['jobs']) or len(after) != len(candidate['jobs']):
+        raise ValueError("duplicate report job ID")
     if not before or before.keys() != after.keys():
         raise ValueError("missing or extra jobs")
     failures = []
@@ -386,17 +388,18 @@ def listening_pair(reference, candidate, out, seed):
         'RMS matching is not perceptual loudness calibration. No latency alignment.\n')
 
 
-def compare_limits(baseline, candidate, limits):
+def comparison_details(baseline, candidate, limits):
     # Reuse identity/completeness validation before applying per-metric budgets.
     compare_reports(baseline,candidate,1e300)
     before = {r['id']:r for r in baseline['jobs']}
     after = {r['id']:r for r in candidate['jobs']}
     if limits.get('version') != 1 or set(limits.get('jobs',{})) != set(before):
         raise ValueError('limits must cover exactly the report jobs')
-    failures = []
+    jobs = []
     for name, rules in limits['jobs'].items():
         if not rules:
             raise ValueError(f'empty limits: {name}')
+        measurements = []
         for rule in rules:
             budget = rule['max_abs_delta']
             if not rule.get('reason') or not math.isfinite(budget) or budget < 0:
@@ -410,10 +413,43 @@ def compare_limits(baseline, candidate, limits):
                 if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value):
                     raise ValueError(f"invalid measurement: {name}/{rule['metric']}")
                 values.append(value)
-            delta = abs(values[1]-values[0])
-            if delta > budget:
-                failures.append(f"{name}: {rule['metric']} delta {delta:.6g} > {budget}")
-    return failures
+            delta = values[1]-values[0]
+            measurements.append(dict(metric=rule['metric'], baseline=values[0], candidate=values[1],
+                                     delta=delta, max_abs_delta=budget, passed=abs(delta) <= budget,
+                                     reason=rule['reason']))
+        jobs.append(dict(id=name, configuration=after[name]['configuration'],
+                         parameters=after[name].get('parameters', {}), measurements=measurements))
+    return dict(version=1, baseline_commit=baseline.get('commit'), candidate_commit=candidate.get('commit'),
+                jobs=jobs)
+
+
+def limit_failures(details):
+    return [f"{job['id']}: {m['metric']} delta {abs(m['delta']):.6g} > {m['max_abs_delta']}"
+            for job in details['jobs'] for m in job['measurements'] if not m['passed']]
+
+
+def compare_limits(baseline, candidate, limits):
+    return limit_failures(comparison_details(baseline, candidate, limits))
+
+
+def write_comparison(out, details):
+    out.mkdir(parents=True, exist_ok=True)
+    save_json(out/'comparison.json', details)
+    lines = ['# Regression comparison', '',
+             'Signed candidate minus baseline deltas, per input level and control setting. '
+             'Budgets detect numerical drift; they do not certify physical or perceptual fidelity.', '']
+    for job in details['jobs']:
+        lines += [f"## {job['id']}", '',
+                  'Configuration: `' + json.dumps(job['configuration'], sort_keys=True) + '`', '',
+                  'Resolved controls: `' + json.dumps(job['parameters'], sort_keys=True) + '`', '',
+                  '| Metric | Baseline | Candidate | Delta | Budget | Result |',
+                  '|---|---:|---:|---:|---:|---|']
+        for m in job['measurements']:
+            metric = '/'.join(m['metric']) if isinstance(m['metric'], list) else m['metric']
+            lines.append(f"| {metric} | {m['baseline']:.8g} | {m['candidate']:.8g} | "
+                         f"{m['delta']:+.8g} | {m['max_abs_delta']:.8g} | {'pass' if m['passed'] else 'FAIL'} |")
+        lines.append('')
+    (out/'comparison.md').write_text('\n'.join(lines)+'\n')
 
 
 # Default CI budgets. The CI renders run in one pinned toolchain image and repeat bit-identically, so any drift at
@@ -467,6 +503,7 @@ def main():
     compare = sub.add_parser('compare')
     compare.add_argument('baseline',type=Path)
     compare.add_argument('candidate',type=Path)
+    compare.add_argument('--out',type=Path,help='Write per-setting JSON/Markdown deltas (requires --limits)')
     budget = compare.add_mutually_exclusive_group(required=True)
     budget.add_argument('--tolerance-db',type=float,
                          help='Explicit RMS/peak/band drift budget; not a perceptual fidelity threshold')
@@ -487,8 +524,15 @@ def main():
         elif args.command == 'listen': listening_pair(args.reference,args.candidate,args.out,args.seed)
         elif args.command == 'compare':
             before, after = json.loads(args.baseline.read_text()),json.loads(args.candidate.read_text())
-            failures = (compare_limits(before,after,json.loads(args.limits.read_text())) if args.limits
-                        else compare_reports(before,after,args.tolerance_db))
+            if args.out and not args.limits:
+                raise ValueError('--out requires --limits')
+            if args.limits:
+                details = comparison_details(before,after,json.loads(args.limits.read_text()))
+                if args.out:
+                    write_comparison(args.out, details)
+                failures = limit_failures(details)
+            else:
+                failures = compare_reports(before,after,args.tolerance_db)
             print('\n'.join(failures) if failures else 'Regression checks passed')
             return int(bool(failures))
         else: return int(run(args))

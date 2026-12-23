@@ -1,0 +1,653 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "id": "TS808StyleOverdrive-low-min",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 0.0
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-low-mid",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 0.5
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-low-max",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 1.0
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-mid-min",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 0.0
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-mid-mid",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 0.5
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-mid-max",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 1.0
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-hot-min",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 0.0
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-hot-mid",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 0.5
+      }
+    },
+    {
+      "id": "TS808StyleOverdrive-hot-max",
+      "effect": "TS808StyleOverdrive",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ts808_drive": 1.0
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-low-min",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 0.0
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-low-mid",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 0.5
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-low-max",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 1.0
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-mid-min",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 0.0
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-mid-mid",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 0.5
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-mid-max",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 1.0
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-hot-min",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 0.0
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-hot-mid",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 0.5
+      }
+    },
+    {
+      "id": "DS1StyleDistortion-hot-max",
+      "effect": "DS1StyleDistortion",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ds1_drive": 1.0
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-low-min",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 0.0
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-low-mid",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 0.5
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-low-max",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 1.0
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-mid-min",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 0.0
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-mid-mid",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 0.5
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-mid-max",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 1.0
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-hot-min",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 0.0
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-hot-mid",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 0.5
+      }
+    },
+    {
+      "id": "BigMuffStyleFuzz-hot-max",
+      "effect": "BigMuffStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "bmp_sustain": 1.0
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-low-min",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 0.0
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-low-mid",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 0.5
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-low-max",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 1.0
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-mid-min",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 0.0
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-mid-mid",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 0.5
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-mid-max",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 1.0
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-hot-min",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 0.0
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-hot-mid",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 0.5
+      }
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-hot-max",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "ff_fuzz": 1.0
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-low-min",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 0.0
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-low-mid",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 0.5
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-low-max",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 1.0
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-mid-min",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 0.0
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-mid-mid",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 0.5
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-mid-max",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 1.0
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-hot-min",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 0.0
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-hot-mid",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 0.5
+      }
+    },
+    {
+      "id": "AC15StyleAmplifier-hot-max",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "a15_volume": 1.0
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-low-min",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 0.0
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-low-mid",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 0.5
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-low-max",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -24,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 1.0
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-mid-min",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 0.0
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-mid-mid",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 0.5
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-mid-max",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": -12,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 1.0
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-hot-min",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 0.0
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-hot-mid",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 0.5
+      }
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-hot-max",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "sine-hot",
+      "input_gain_db": 0,
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "parameters": {
+        "uber_gain": 1.0
+      }
+    }
+  ]
+}

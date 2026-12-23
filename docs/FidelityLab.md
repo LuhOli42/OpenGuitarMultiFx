@@ -169,7 +169,7 @@ agreement. The corpus identity is
 `5a62b6eeeb7830c425d5e4c4a061e4bbf30ec90f019d1833519d427f90aa4fb3`;
 the matrix SHA-256 is
 `1472b5dec49e739492c35af2d92c3c1ffb4cd28198440192d46dc9c28ef4d5e7`.
-The old 42-job pilot is retained only for the historical before-change review.
+The old 42-job pilot is available in git history only for the historical before-change review.
 
 Runner selection was also checked across four shards: all 188 registered
 suites appeared exactly once, with no missing suites. A deliberately empty
@@ -191,3 +191,49 @@ again:
   dB (bound 2.5), band 1.32 dB (bound 2.0), sweep worst 1.32 dB (bound 2.0). The same search over the one-shelf
   form could not get the band error below 1.85 dB. The constants are in AC15StyleAmplifierProcessor.h. This is
   internal consistency with the full netlist, not an AC15 measurement.
+
+## Levels and control positions
+
+`tools/fidelity/controls.json` covers TS808, DS-1, Big Muff, Fuzz Face, AC15 and Uberschall. Each circuit has nine
+independent jobs: the 0.4-peak coherent sine at -24/-12/0 dB input gain, crossed with its drive/sustain/fuzz/volume
+control at 0/0.5/1. Other controls retain their recorded factory defaults. This gives 54 cases and an input/output
+curve at each control position. These digital gain changes are **not** recordings of different picking force or
+guitar-volume settings (which can also change the source impedance and spectrum).
+
+Run the matrix with the same `lab.py run` command above, replacing `smoke.json` with `controls.json`. The manual
+`extended_dsp` CI run now also renders both `extended.json` and `controls.json` and uploads their WAVs, resolved
+parameters, envelopes and metrics as `fidelity-extended-measurements`. These extended renders check that every job
+can be measured; only the versioned smoke baseline is currently a cross-commit regression gate.
+
+To review two compatible runs without averaging away errors at different operating points:
+
+```sh
+python3 tools/fidelity/lab.py limits baseline/report.json --out limits.json
+python3 tools/fidelity/lab.py compare baseline/report.json candidate/report.json \
+  --limits limits.json --out comparison
+```
+
+`comparison/comparison.json` and `.md` record signed candidate-minus-baseline deltas for every limited metric,
+with each job's input gain and both explicit and resolved controls, including passing measurements. Failures still
+return exit 1; invalid/incompatible reports return exit 2. The default budgets are numerical regression budgets,
+not established listening thresholds. Review them for the chosen experiment before adopting them as acceptance.
+The PR smoke CI preserves the same comparison artifact, including when a metric fails.
+
+## Remaining physical and listening acceptance
+
+The automated lab is usable independently of the following external validation. Do not mark these complete based
+on a successful render, an A/B export or an internal full-versus-reduced comparison:
+
+1. **Controlled DI capture (E01.1 / E05.1):** record single-coil and humbucker on the same interface/input, with all
+   automatic gain, effects and normalization disabled. Log guitar/pickup, pickup selector, interface, input mode,
+   sample rate, gain setting, performer and date. Capture silence, isolated light/strong picking, chords and palm
+   mute, then repeated phrases at documented guitar-volume positions. Preserve raw WAVs; record consent/license,
+   SHA-256 and fit/validation split. Reserve independent takes for validation, never use them to fit coefficients.
+2. **Electrical calibration (E05.1):** record the measured input voltage and corresponding raw digital level using
+   the actual interface and an appropriate known reference; document instrument uncertainty and the signal chain.
+   Do not infer volts from downloaded/normalized DI files. Until measured, `physical_reference` remains null.
+3. **Blind listening:** use the `listen` command on equal-duration/rate reference and candidate renders from the
+   same DI and cabinet. Record commit, controls, input calibration, cabinet/IR hash, playback chain, listener and
+   date. Listen to the original-level pair and the separately RMS-matched pair. Fill attack, decay, noise, artifacts,
+   preference and repeatability notes before opening `reveal.json`. Keep unresolved differences in individual
+   circuit cards. Human approval and physical/perceptual limits remain unmeasured until these results exist.

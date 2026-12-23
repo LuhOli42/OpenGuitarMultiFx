@@ -90,6 +90,33 @@ class Measurements(unittest.TestCase):
         self.assertAlmostEqual(result['thd_ratio'], .05/1.15, places=10)
         self.assertLess(result['even_ratio'], 1e-10)
 
+    def test_comparison_keeps_opposite_setting_errors_separate(self):
+        a = {'manifest_sha256':'m', 'matrix_sha256':'x', 'jobs':[]}
+        for name, setting in [('quiet', 0.0), ('driven', 1.0)]:
+            a['jobs'].append(dict(id=name, status='measured', input_sha256=name,
+                                 configuration={'input_gain_db':-12 if setting == 0 else 12,
+                                                'parameters':{'drive':setting}},
+                                 parameters={'Test':{'drive':setting}},
+                                 channels=[{'rms_dbfs':-12.,'peak_dbfs':-6.,'dc':0.}]))
+        b = copy.deepcopy(a)
+        b['jobs'][0]['channels'][0]['rms_dbfs'] -= .5
+        b['jobs'][1]['channels'][0]['rms_dbfs'] += .5
+        details = lab.comparison_details(a, b, lab.make_limits(a))
+        self.assertEqual(len(lab.limit_failures(details)), 2)
+        self.assertEqual([j['measurements'][0]['delta'] for j in details['jobs']], [-.5,.5])
+        self.assertEqual(details['jobs'][1]['parameters']['Test']['drive'], 1.)
+        with tempfile.TemporaryDirectory() as tmp:
+            lab.write_comparison(Path(tmp), details)
+            saved = json.loads((Path(tmp)/'comparison.json').read_text())
+            self.assertEqual(saved, details)
+            markdown = (Path(tmp)/'comparison.md').read_text()
+            self.assertIn('quiet', markdown)
+            self.assertIn('driven', markdown)
+            self.assertIn('FAIL', markdown)
+        b['jobs'].append(copy.deepcopy(b['jobs'][0]))
+        with self.assertRaisesRegex(ValueError, 'duplicate'):
+            lab.compare_limits(a, b, lab.make_limits(a))
+
     def test_equal_rms_spectral_regression(self):
         sr = 48000
         t = np.arange(sr)/sr

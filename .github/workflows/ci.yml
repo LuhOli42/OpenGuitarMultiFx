@@ -131,7 +131,8 @@ jobs:
             # moves a smoke job regenerates both files from the uploaded artifact (docs/FidelityLab.md).
             python3 tools/fidelity/lab.py compare tools/fidelity/baselines/ci-smoke.json \
               /src/fidelity-artifacts/render/report.json \
-              --limits tools/fidelity/baselines/ci-smoke-limits.json
+              --limits tools/fidelity/baselines/ci-smoke-limits.json \
+              --out /src/fidelity-artifacts/comparison
           '
 
       - name: Preserve fidelity WAVs and reports
@@ -162,6 +163,29 @@ jobs:
         with:
           name: native-dsp-correctness-logs
           path: fidelity-logs/
+          retention-days: 14
+
+      - name: Extended fidelity levels and controls
+        if: matrix.arch == 'x86_64' && inputs.extended_dsp
+        timeout-minutes: 20
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src ogmfx-toolchain:latest bash -ec '
+            python3 tools/fidelity/lab.py corpus /src/fidelity-extended/corpus
+            for matrix in extended controls; do
+              python3 tools/fidelity/lab.py run \
+                --manifest /src/fidelity-extended/corpus/manifest.json \
+                --matrix tools/fidelity/$matrix.json \
+                --renderer build-x86_64/Tests/OpenGuitarMultiFx_RenderFx_artefacts/Release/OpenGuitarMultiFx_RenderFx \
+                --out /src/fidelity-extended/$matrix
+            done
+          '
+
+      - name: Preserve extended fidelity measurements
+        if: always() && matrix.arch == 'x86_64' && inputs.extended_dsp
+        uses: actions/upload-artifact@v4
+        with:
+          name: fidelity-extended-measurements
+          path: fidelity-extended/
           retention-days: 14
 
       - name: Upload app binary (aarch64 for on-board testing; x86_64 for --window-snapshot UI checks on the PC)
