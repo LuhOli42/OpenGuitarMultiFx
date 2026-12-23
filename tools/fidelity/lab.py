@@ -154,7 +154,11 @@ def corpus(out):
         ('egipt', 'hb-couple-ordinario-12-44.wav', 'humbucker-note',
          'https://zenodo.org/records/15205644', 'Gibson SG, both humbuckers', 'unknown at source'),
         ('egfxset', 'neck-string6-fret22.wav', 'single-coil-note',
-         'https://zenodo.org/records/7044411', 'American Stratocaster, neck', 'normalized at source')]:
+         'https://zenodo.org/records/7044411', 'American Stratocaster, neck', 'normalized at source'),
+        ('guitartechs', 'p1-palm-mute-0-4s.wav', 'palm-mute',
+         'https://zenodo.org/records/14963133', 'Ibanez PF300, bridge', 'unknown at source'),
+        ('guitartechs', 'p1-set1-aug-0-4s.wav', 'chord',
+         'https://zenodo.org/records/14963133', 'Ibanez PF300, bridge', 'unknown at source')]:
         path = ROOT / 'Tests/fixtures/di' / folder / filename
         if path.exists():
             fs, x = read_audio(path)

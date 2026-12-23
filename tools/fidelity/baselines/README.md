@@ -27,3 +27,8 @@ of the affected limits/reference. Do not regenerate these files to hide a
 failure. Cross-platform numerical allowances and physical/perceptual tolerances
 remain to be established from measurements. This pilot is not a mandatory CI
 gate while that review is outstanding.
+
+The corpus and `extended.json` were expanded later to 14 inputs and 54 jobs,
+adding licensed chord and palm-mute DIs. The versioned pilot preserves the old
+42-job matrix/manifest identities and therefore cannot be compared directly
+with new extended reports. It remains a historical before-change observation.

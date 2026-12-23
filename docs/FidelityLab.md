@@ -23,11 +23,13 @@ records sample rate, length, channels, SHA-256, source, license, split and known
 calibration. Validation rejects modified files. Generated and downloaded inputs
 are currently validation-only: do not use them to fit model coefficients.
 
-Downloaded single-coil and humbucker notes are licensed CC BY 4.0; see the
-README beside each WAV under `Tests/fixtures/di`. These isolated notes do not
-cover chords, palm-muting, pick-strength variation or guitar-volume sweeps.
-They have no known voltage calibration; EGFxSet additionally normalized its
-recordings at source. Do not use either to claim physical breakup accuracy.
+Downloaded single-coil and humbucker notes, plus Guitar-TECHS chord and
+palm-mute excerpts, are licensed CC BY 4.0; see the README beside each WAV
+under `Tests/fixtures/di`. The corpus has 14 inputs: nine synthetic probes,
+one pre-existing CC0 guitar DI, and four attributed CC BY 4.0 DIs. It still
+lacks controlled pick-strength and guitar-volume sweeps. The DIs have no known
+voltage calibration; EGFxSet additionally normalized its recording at source.
+Do not use them to claim physical breakup accuracy.
 
 A matrix selects effects by registry key, parameters, quality, block size,
 sample rate, explicit input gain, optional crop, and optional 2/4/8x reference.
@@ -130,14 +132,17 @@ as a harness check; it is not a completed listening evaluation.
 
 The extended matrix (`--matrix tools/fidelity/extended.json`) covers TS808,
 DS-1, Big Muff, Fuzz Face, AC15 and Uberschall, each with two sine levels,
-two-tone, burst, silence, single-coil DI and humbucker DI. All 42 renders
-completed locally. Successful measurement does not imply a physically faithful
+two-tone, burst, silence, single-coil DI, humbucker DI, chord and palm-mute DI.
+The chord and palm-mute jobs explicitly render the first two seconds of each
+four-second fixture. Successful measurement does not imply a physically faithful
 model. The AC15/Uberschall full-versus-reduced checks were repaired and rerun
 separately on 2026-12-22; no listening or measured-hardware comparison followed.
 
-The 42 extended renders repeated with identical output hashes (42/42). The
-versioned local pilot and its zero-drift limits passed against the independent
-repeat. See `tools/fidelity/baselines/README.md` for scope and commands.
+The original 42 extended renders repeated with identical output hashes (42/42).
+The versioned local pilot and its zero-drift limits passed against the
+independent repeat. See `tools/fidelity/baselines/README.md` for scope and
+commands. That pilot predates the new DIs and 54-job matrix and cannot be
+compared directly with a current report.
 
 After the AC15/Uberschall corrections, a new 42-job extended render repeated with
 identical output hashes (42/42). It changed seven
@@ -149,6 +154,17 @@ zero-drift comparison therefore fails as intended. Keep the old baseline until
 the audible and physical effects are reviewed; it is not a current acceptance
 target for AC15. An anonymized, level-matched single-coil A/B pair was prepared
 locally, but no human listening result has been recorded.
+
+On 2026-12-23, the corpus gained two attributed Guitar-TECHS excerpts for
+chords and palm mute. The expanded 54-job matrix completed twice on the host:
+54/54 jobs measured and 54/54 output WAV SHA-256 hashes matched between runs.
+The manifest validated all 14 inputs, and all 10 Python lab tests passed.
+This checks local reproducibility, not audio fidelity or cross-platform
+agreement. The corpus identity is
+`5a62b6eeeb7830c425d5e4c4a061e4bbf30ec90f019d1833519d427f90aa4fb3`;
+the matrix SHA-256 is
+`1472b5dec49e739492c35af2d92c3c1ffb4cd28198440192d46dc9c28ef4d5e7`.
+The old 42-job pilot is retained only for the historical before-change review.
 
 Runner selection was also checked across four shards: all 188 registered
 suites appeared exactly once, with no missing suites. A deliberately empty

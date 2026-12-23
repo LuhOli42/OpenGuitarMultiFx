@@ -336,6 +336,114 @@
       "quality": "high",
       "sample_rate": 48000,
       "block": 128
+    },
+    {
+      "id": "TS808StyleOverdrive-palm-mute",
+      "effect": "TS808StyleOverdrive",
+      "input": "palm-mute",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "TS808StyleOverdrive-chord",
+      "effect": "TS808StyleOverdrive",
+      "input": "chord",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "DS1StyleDistortion-palm-mute",
+      "effect": "DS1StyleDistortion",
+      "input": "palm-mute",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "DS1StyleDistortion-chord",
+      "effect": "DS1StyleDistortion",
+      "input": "chord",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "BigMuffStyleFuzz-palm-mute",
+      "effect": "BigMuffStyleFuzz",
+      "input": "palm-mute",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "BigMuffStyleFuzz-chord",
+      "effect": "BigMuffStyleFuzz",
+      "input": "chord",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-palm-mute",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "palm-mute",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "FuzzFaceStyleFuzz-chord",
+      "effect": "FuzzFaceStyleFuzz",
+      "input": "chord",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "AC15StyleAmplifier-palm-mute",
+      "effect": "AC15StyleAmplifier",
+      "input": "palm-mute",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "AC15StyleAmplifier-chord",
+      "effect": "AC15StyleAmplifier",
+      "input": "chord",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-palm-mute",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "palm-mute",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "BognerUberschallStyleAmplifier-chord",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "chord",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
     }
   ]
 }
