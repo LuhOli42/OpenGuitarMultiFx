@@ -66,9 +66,14 @@ provides `--list`, and rejects empty filters/shards. `--shard i/n` is zero-based
 The measurement-math workflow runs analytical tests on PRs; the native CI
 leg also renders the smoke matrix and uploads WAVs/JSON/logs, including failed
 measurement artifacts. Both workflows record or pin Python dependencies; manual `extended_dsp` on the main CI workflow runs 16 native correctness
-shards, excludes only Bench, and uploads logs even on failure. This remote
-workflow has not yet been executed. A local pilot baseline is versioned under `tools/fidelity/baselines`;
-reviewed physical/perceptual and cross-platform allowances remain outstanding.
+shards, excludes only Bench, and uploads logs even on failure.
+
+Since 2026-12-23 the smoke matrix is a gate: after rendering, CI compares the report with
+`tools/fidelity/baselines/ci-smoke.json` under `ci-smoke-limits.json` and fails on drift. It holds six TS808 jobs
+and three amp jobs (AC15 hot sine and chord, Uberschall palm mute, both on the paths `quality: high` selects). The
+baseline is a CI artifact, not a local render; how to regenerate it after an intended DSP change is in
+`tools/fidelity/baselines/README.md`. The budgets catch code changes; they are not perceptual thresholds, and
+physical/perceptual allowances remain outstanding.
 
 Known failures reproduced before these changes: AC15 full/reduced band error
 about 2.187 dB against a 2 dB bound; Uberschall full solver failure fraction
