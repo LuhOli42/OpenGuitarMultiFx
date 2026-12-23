@@ -533,7 +533,8 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // Amp oversampling tiers (E02, docs/circuits/Oversampling.md "Amp tiers"): every amp whose 1x alias floor at max drive is
     // audible (worse than -45 dB inharmonic at 1318 Hz) and that 2x improves by >= 6 dB runs 2x at Normal as well as High;
     // Eco stays 1x everywhere (the board's tier -- the user's choice for the Diezel, 2026-12-13, applied to the rest).
-    // Mark IIC+ / 5150 stay 1x / 1x / 2x: 2x gains < 5 dB and 4x costs 3x CPU for 3-6 dB (measured, not worth it).
+    // Mark IIC+: 1x / 2x / 2x since its gain blocks stop ringing at 2x (gainBlockTheta; 2x now gains 6-10 dB). 5150 stays
+    // 1x / 1x / 2x: 2x gains < 5 dB even after the V3A grid fix (both 2026-12-22, E02 follow-up).
     AC30StyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("AC30StyleAmplifier");
     registry.registerType ("AC30StyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<AC30StyleAmplifierProcessor> (Orders { 1, 1, 2 }), -14.34f); }, "Crunch");
@@ -563,7 +564,7 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // placeholder (Twin Reverb's 6L6GC constants).
     MarkIICPlusStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("MarkIICPlusStyleAmplifier");
-    registry.registerType ("MarkIICPlusStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<MarkIICPlusStyleAmplifierProcessor> (Orders { 0, 0, 1 }), -11.30f); }, "High-Gain");
+    registry.registerType ("MarkIICPlusStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<MarkIICPlusStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -11.30f); }, "High-Gain");
     // docs/circuits/DualRectifier.md. Mesa/Boogie Dual Rectifier RED channel. Four cascaded 12AX7 gain stages with
     // unbypassed compression stage, TMB tone stack with Master, LTP PI, 4x6L6GC fixed-bias push-pull.
     DualRectifierStyleAmplifierProcessor::reducedOrder = true;

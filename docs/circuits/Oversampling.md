@@ -227,7 +227,45 @@ the board's tier -- the user's choice for the Diezel, applied to the rest):
 | Dual Rectifier | -19.9 | -28.3 | | ENGL Powerball | -22.8 | -29.8 |
 | Rockerverb | -23.6 | -30.4 | | Bogner / Fryette | -25.9 / -26.8 | -32.6 / -33.5 |
 
-2x roughly doubles an amp's CPU at Normal (`EffectCostBench`, see the PR). **Not changed:** Mark IIC+ (-19.9 -> -20.4 at
+2x roughly doubles an amp's CPU at Normal (`EffectCostBench`, see the PR). **Not changed** (superseded for the Mark
+on 2026-12-22, see the last section): Mark IIC+ (-19.9 -> -20.4 at
 2x) and 5150 (-16.6 -> -21.3): their preamp edges are so steep that only 4x helps, and 4x costs 3x the CPU for 3-6 dB
 (Mark 12 -> 42 %, 1318 Hz -19.9 -> -26.0; 5150 19 -> 60 %, -16.6 -> -19.6) -- measured, rejected. V4B, Dumble ODS,
 Knucklehead: 2x changes < 1 dB. Amps already below -45 dB at 1x (Twin, Super Lead, JCM800, Sunn, ...) keep 1x at Normal.
+
+## Mark IIC+ and 5150: grids behind ideal sources, ringing plates (2026-12-22, E02 follow-up)
+
+The open card asked whether the two amps' preamp bandwidth was faithful. Per-node probes (`AliasStageProbe`, new
+`PROBE_DUMP=<dir>` waveform dump, `PROBE_SET="Name=value"` overrides, `ALIAS_STAGES=resp` small-signal response,
+5150 taps) found three model errors, none of them in the drawings' component values:
+
+1. **Mark IIC+ V1b's grid was driven by an ideal source.** The preamp is cut into solver blocks; block 2 took Volume 1's
+   wiper voltage as an ideal source on V1b's grid, so grid current could not clamp and the grid's Miller capacitance
+   filtered nothing (v1b -26 dB inharmonic at 48 kHz, -50 at 96 kHz, -114 at 192 kHz). V1b now sits in block 1 with
+   the wiper, and block 1 carries V1b's load (47nF / X / 22nF / 680K / Lead Drive / V2a's grid) as a copy -- the same
+   pattern as V2a -> block 3. Block 2 is driven by V1b's plate. Level and CPU unchanged.
+2. **5150 V3A's grid, same class.** The stack block computed C11's output (into R26 1M) and V3A's block took it as an
+   ideal source -- with the Post up, V3A's grid conducts and nothing clamped it (plate -10 dB inharmonic; the speaker
+   stayed at -18..-20 dB at 48, 96 AND 192 kHz, i.e. not aliasing). C11 + R26 now live in V3A's block, driven by the
+   Post wiper through its Thevenin resistance (shunt legs 40K || pot bottom || pot top + HIGH's wiper). Speaker,
+   1318 Hz / 0.3 V: 48 / 96 / 192 kHz -20.4 / -19.1 / -18.2 -> -22.9 / -22.8 / -38.1 dB.
+3. **Ringing plates (Mark).** A saturating 12AX7's plate is a stiff node (100K into ~2 pF, tau ~0.2 us); at the
+   netlists' default theta 0.6 it rings from sample to sample on every hard transition: V3a's plate at 192 kHz went
+   305 -> 160 -> 38 -> 11.6 -> **290.6** -> 274 -> 159 ... V with zero solver failures (converged, just ringing). That is
+   why 2x did nothing for the Mark. Theta 0.9 on the two gain blocks removes it (305 -> 271 -> 137 -> 87 -> 77 V). At 1x it
+   would cost ~1.1 dB at 4 kHz in the small-signal response, so it is applied only at the 2x tiers
+   (`MarkIICPlusStyleAmplifierProcessor::gainThetaFor`): there the response matches the old 1x one (4 kHz -5.60 vs
+   -5.53 dB re 1 kHz, 8 kHz -25.5 vs -27.9 -- closer to the trapezoidal 2x reference -23.8). Tried on the 5150's gain
+   blocks too: no gain (its limit is V3A, whose block already runs at 0.9), not applied.
+
+AmpAliasSurvey (max drive, 0.1 V), before -> after:
+
+| amp | Eco 330 / 1318 Hz | Normal 330 / 1318 Hz | High 330 / 1318 Hz |
+|---|---|---|---|
+| Mark IIC+ | 1318: -19.9 -> -19.3 (330: -27.4 after) | 1x (= Eco) -> **2x: -35.0 / -26.5** | 1318: -20.4 -> -35.0 / -26.5 |
+| 5150 | -25.1 / -16.6 -> -31.4 / **-23.0** | same as Eco | 1318: -21.3 -> -30.1 / **-27.6** |
+
+The Mark now meets the tier rule (2x gains >= 6 dB) and runs **1x / 2x / 2x** (`EffectCostBench` 13.0 % -> 24.5 % at
+Normal; Eco unchanged at 13.0 %). The 5150 stays 1x / 1x / 2x (2x gains 4.6 dB). What remains at 1x is the cascade's
+real near-square output: v2a / v3a edges of a few microseconds carry energy to ~100 kHz in the real amp as well.
+Guarded by `Tests/HighGainAliasRegressionTests.cpp`.

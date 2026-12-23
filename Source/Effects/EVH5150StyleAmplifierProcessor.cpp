@@ -456,12 +456,18 @@ void EVH5150StyleAmplifierProcessor::buildChannel (Channel& ch)
     }
 
     // ================================================================ V3A (+ PI and power stage in the full reference)
-    // V3A's grid is driven from the stack block: it draws no grid current until the Post is far up.
+    // V3A's grid network lives here, driven by the Post wiper's voltage through its source resistance: with the Post
+    // up, V3A's grid conducts, and only C11 + the wiper's impedance in front of it can clamp the grid and shift its
+    // bias (blocking). Driven straight from an ideal source (the old cut at C11's output) nothing limited the grid and
+    // the plate came out -10 dB inharmonic at max drive, with +-240 Hz sidebands on every harmonic (E02).
     {
         auto& c = ch.power;
         c.setIntegrationTheta (powerTheta);
-        const auto g7 = c.addNode(), v2 = c.addNode(), k7 = c.addNode();
-        ch.wSrcIn = c.addSource (g7, 0.0);
+        const auto g7 = c.addNode(), v2 = c.addNode(), k7 = c.addNode(), post = c.addNode(), c11 = c.addNode();
+        ch.wSrcIn = c.addSource (post, 0.0);              // the Post wiper (stack block), unloaded
+        ch.rPostSource = c.addResistor (post, c11, 40.0e3); // its Thevenin resistance, set with the knobs
+        c.addCapacitor (c11, g7, 0.047e-6);               // C11
+        c.addResistor (g7, gnd, 1.0e6);                   // R26
         ch.wSrcV2 = c.addSource (v2, 380.0);
         ch.wPlateV3a = c.addNode();
         c.addTriode (ch.wPlateV3a, g7, k7, triode12AX7());
@@ -637,6 +643,14 @@ void EVH5150StyleAmplifierProcessor::updatePots (const Knobs& k)
         ch.stack.setResistance (ch.rUltraPostBot, postBottom);
         ch.stack.setResistance (ch.rCleanPostTop, postTop);
         ch.stack.setResistance (ch.rCleanPostBot, postBottom);
+        // The Post wiper's source resistance as V3A's grid sees it: the four shunt legs on the wiper node (R81 2.2M,
+        // R103 / R33 100K, R85 220K = 40K) || the pot's bottom || its top in series with HIGH's wiper (~ its bottom
+        // half + R85 47K at mid frequencies).
+        {
+            const double up = postTop + trebleBottom + 47.0e3;
+            const double rTh = 1.0 / (1.0 / 40.0e3 + 1.0 / postBottom + 1.0 / up);
+            ch.power.setResistance (ch.rPostSource, rTh);
+        }
         if (! reducedOrder)
         {
             ch.power.setResistance (ch.rDriveTop, driveTop);
@@ -743,7 +757,7 @@ bool EVH5150StyleAmplifierProcessor::solvePreamp (Channel& ch, double x) const
     ok = ch.driver.solveSample() && ok;
     ch.stack.setSource (ch.sSrcIn, ch.driver.voltage (ch.dOut));
     ok = ch.stack.solveSample() && ok;
-    ch.power.setSource (ch.wSrcIn, ch.stack.voltage (ch.sOut));
+    ch.power.setSource (ch.wSrcIn, ch.stack.voltage (ch.wPost));
     return ok;
 }
 
@@ -765,7 +779,7 @@ void EVH5150StyleAmplifierProcessor::preparePreamp (Channel& ch, double rate, bo
     ch.stack.setSource (ch.sSrcIn, ch.driver.voltage (ch.dOut));
     ok = ch.stack.prepare (rate) && ok;
     ch.power.setSource (ch.wSrcV2, v2);
-    ch.power.setSource (ch.wSrcIn, ch.stack.voltage (ch.sOut));
+    ch.power.setSource (ch.wSrcIn, ch.stack.voltage (ch.wPost));
 }
 
 double EVH5150StyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double toneVoltage) const noexcept

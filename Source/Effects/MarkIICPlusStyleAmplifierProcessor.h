@@ -65,6 +65,16 @@ public:
     static constexpr double bmYmax = 0.198;
     static constexpr double bmKneeN = 6.0;
     static inline bool kneeAdaa = true; // E02.1: antiderivative anti-aliasing on the power knee (tests A/B it)
+    /** Integration rule of the two gain-stage blocks (V1b's plate onwards); 0 = by rate (gainThetaFor()). A saturating
+        12AX7's plate is a stiff node (100K into ~2 pF: tau ~0.2 us, far below one sample); the netlists' default theta 0.6
+        lets it ring from sample to sample on every hard transition (V3a's plate 11 V -> 290 V -> 160 V ... at 192 kHz),
+        and the ringing folds as inharmonic fizz that oversampling alone could not remove. 0.9 damps it; at 1x it would
+        also cost ~1 dB at 4 kHz, at 2x it matches the old 1x response. E02, docs/circuits/Oversampling.md. */
+    static inline double gainBlockTheta = 0.0;
+    static double gainThetaFor (double rate) noexcept
+    {
+        return gainBlockTheta > 0.0 ? gainBlockTheta : (rate >= 88200.0 ? 0.9 : NodalCircuit::defaultTheta);
+    }
     // The removed phase inverter / power tubes / output transformer / speaker / feedback loop have their OWN
     // frequency response beyond the tone stack. The earlier one-pole shelf (bmShelfHz/bmShelfHfGain) was
     // calibrated only up to 1.65 kHz and wrongly kept falling: the measured audit signature (-26 dB @12 kHz,
@@ -138,12 +148,13 @@ private:
         // and by the rhythm path's 3.3M (both high-impedance couplings, so splitting there is near-exact).
         NodalCircuit pre0, pre2;
         NodalCircuit::DynamicState pre0Rest, pre2Rest;
-        int p0SrcV1 = 0, p0SrcIn = 0, pSrcG1b = 0, p2SrcV2 = 0, p2SrcV3 = 0, p2SrcV2a = 0, p2SrcX = 0;
+        int p0SrcV1 = 0, p0SrcIn = 0, pSrcP1b = 0, p2SrcV2 = 0, p2SrcV3 = 0, p2SrcV2a = 0, p2SrcX = 0;
         NodalCircuit::Node p0Wiper = 0, pX = 0;
-        int pSrcV1 = 0, pSrcV2 = 0;
+        int pSrcV2 = 0;
         int rTrebleTop = 0, rTrebleBottom = 0, rBass = 0, rMid = 0, capBass = 0, capMid = 0;
         int rVol1Top = 0, rVol1Bot = 0, rBrightSeries = 0;
         int rGainTop = 0, rGainBot = 0, rLeadMute = 0, rLeadMaster = 0;
+        int rGainTop0 = 0, rGainBot0 = 0, rLeadMute0 = 0;
         NodalCircuit::Node pPlateV1a = 0, pPlateV1b = 0, pPlateV2a = 0, pPlateV2b = 0, pPlateV3a = 0, pFollower = 0, pToneOut = 0;
         double followerDc = 0.0;
 

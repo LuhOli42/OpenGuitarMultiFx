@@ -120,6 +120,7 @@ private:
         NodalCircuit::Node dPlateV5a = 0, dOut = 0, sOut = 0;
 
         int wSrcIn = 0, wSrcV2 = 0, wSrcPi = 0, wSrcCt = 0, wSrcBias = 0;
+        int rPostSource = 0;
         int rSpkRe = 0, rSpkRp = 0, rSpkEddy = 0, capSpkCp = 0, grpSpkLe = 0, grpSpkLp = 0;
         int rFeedback = 0, rTrebleTop = 0, rTrebleBottom = 0, rBass = 0, rMidTop = 0, rMidBottom = 0,
             rUltraPostTop = 0, rUltraPostBot = 0, rCleanPostTop = 0, rCleanPostBot = 0, rSelPostUltra = 0, rSelPostClean = 0,

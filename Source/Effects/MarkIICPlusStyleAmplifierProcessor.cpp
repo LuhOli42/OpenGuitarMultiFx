@@ -101,11 +101,12 @@ namespace
     struct PreampBuild
     {
         NodalCircuit& c;
-        int src0V1 = 0, srcIn = 0, srcV1 = 0, srcV2 = 0, srcV3 = 0, srcG1b = 0, src3V2 = 0, src3V2a = 0, src3X = 0;
+        int src0V1 = 0, srcIn = 0, srcV2 = 0, srcV3 = 0, srcP1b = 0, src3V2 = 0, src3V2a = 0, src3X = 0;
         NodalCircuit::Node wiper = 0, x = 0;
         int rTrebleTop = 0, rTrebleBottom = 0, rBass = 0, rMid = 0, capBass = 0, capMid = 0;
         int rVol1Top = 0, rVol1Bot = 0, rBrightSeries = 0;
         int rGainTop = 0, rGainBot = 0, rLeadMute = 0, rLeadMaster = 0;
+        int rGainTop0 = 0, rGainBot0 = 0, rLeadMute0 = 0;   // block 1's copy of V1b's load (the Lead Drive pot)
         NodalCircuit::Node plateV1a = 0, plateV1b = 0, plateV2a = 0, plateV2b = 0, plateV3a = 0, follower = 0, toneOut = 0;
     };
 
@@ -144,7 +145,7 @@ namespace
     }
 
     /** Rails: B+4 (srcV1) V1a/V1b, B+3 (srcV2) V2a/V2b, B+2 (srcV3) V3a/V3b. */
-    PreampBuild buildPreamp (NodalCircuit& c0, NodalCircuit& c, NodalCircuit& c3, double v1Guess, double v2Guess, double v3Guess)
+    PreampBuild buildPreamp (NodalCircuit& c0, NodalCircuit& c, NodalCircuit& c3, double v1Guess, double v2Guess, double v3Guess, double gainTheta)
     {
         const auto gnd = NodalCircuit::ground;
         PreampBuild b { c };
@@ -173,39 +174,47 @@ namespace
             b.capMid = c1.addCapacitor (sl, mt, 0.047e-6);
             b.rMid = c1.addResistor (mt, gnd, 5.0e3);
 
-            // Volume 1 (1MA) with the Pull Bright cap across its upper half. V1b's grid input capacitance (its
-            // Miller multiplied grid-plate capacitance, ~(1 + 60) x 1.7 pF) stays here as the load on the wiper.
+            // Volume 1 (1MA) with the Pull Bright cap across its upper half, its wiper straight into V1b's grid.
             b.wiper = c1.addNode();
             const auto brightMid = c1.addNode();
             b.rVol1Top = c1.addResistor (b.toneOut, b.wiper, 0.5e6);
             b.rVol1Bot = c1.addResistor (b.wiper, gnd, 0.5e6);
             b.rBrightSeries = c1.addResistor (b.toneOut, brightMid, 100.0e6);
             c1.addCapacitor (brightMid, b.wiper, 470.0e-12);
-            c1.addCapacitor (b.wiper, gnd, 61.0 * cgp);
+
+            // V1b (100K, 1.5K + 6.8uF) lives in this block, not behind a source: its grid must see the wiper's real
+            // source impedance (Volume 1 + tone stack). Driven from an ideal source, grid conduction could not clamp
+            // the grid and its Miller capacitance filtered nothing -- the plate corners came out far sharper than a
+            // 12AX7's, and folded (E02: v1b -26 dB inharmonic at 48 kHz, -114 dB at 192 kHz).
+            b.plateV1b = gainStage (c1, b.wiper, vcc, 100.0e3, 1.5e3, 6.8e-6, 280.0);
+
+            // V1b's load as block 1 sees it (the V2a pattern below): 47nF -> X (100K, the rhythm path's 3.3M);
+            // 22nF -> 680K -> Lead Drive (1MA, tracked) -> V2a's grid (470K leak, its 120pF to the bypassed cathode
+            // and Miller-multiplied ~(1 + 50) x 1.7 pF lumped to ground). Block 2 computes the rest from V1b's plate.
+            const auto x0 = c1.addNode(), c22 = c1.addNode(), ld = c1.addNode(), g2a = c1.addNode();
+            c1.addCapacitor (b.plateV1b, x0, 47.0e-9);
+            c1.addResistor (x0, gnd, 100.0e3);
+            c1.addResistor (x0, gnd, 3.3e6);
+            c1.addCapacitor (x0, c22, 22.0e-9);
+            c1.addResistor (c22, ld, 680.0e3);
+            b.rGainTop0 = c1.addResistor (ld, g2a, 0.5e6);
+            b.rGainBot0 = c1.addResistor (g2a, gnd, 0.5e6);
+            b.rLeadMute0 = c1.addResistor (g2a, gnd, 100.0e6);
+            c1.addResistor (g2a, gnd, 470.0e3);
+            c1.addCapacitor (g2a, gnd, 120.0e-12 + 51.0 * cgp);
         }
 
-        // ---------------- block 2: V1b onwards ----------------
-        const auto vcc1 = c.addNode(), vcc2 = c.addNode(), g1b = c.addNode();
-        b.srcV1 = c.addSource (vcc1, v1Guess);
+        // ---------------- block 2: V1b's plate onwards ----------------
+        c.setIntegrationTheta (gainTheta);   // see MarkIICPlusStyleAmplifierProcessor::gainBlockTheta
+        c3.setIntegrationTheta (gainTheta);
+        const auto vcc2 = c.addNode(), p1b = c.addNode();
         b.srcV2 = c.addSource (vcc2, v2Guess);
-        b.srcG1b = c.addSource (g1b, 0.0);
-
-        // V1b (100K, 1.5K + 6.8uF), its grid driven by Volume 1's wiper.
-        {
-            const auto plate = c.addNode(), k = c.addNode();
-            c.addTriode (plate, g1b, k, triode12AX7());
-            c.addResistor (vcc1, plate, 100.0e3);
-            c.addResistor (k, gnd, 1.5e3);
-            c.addCapacitor (k, gnd, 6.8e-6);
-            c.setInitialGuess (plate, 280.0);
-            c.setInitialGuess (k, 1.5);
-            b.plateV1b = plate;
-        }
+        b.srcP1b = c.addSource (p1b, 280.0);
 
         // 47nF -> X (100K to ground). Rhythm: X -> 3.3M || 10pF -> A. Lead: X -> 22nF -> 680K -> Lead Drive (1MA).
         const auto x = c.addNode();
         b.x = x;
-        c.addCapacitor (b.plateV1b, x, 47.0e-9);
+        c.addCapacitor (p1b, x, 47.0e-9);
         c.addResistor (x, gnd, 100.0e3);
         c.addResistor (x, gnd, 3.3e6);                           // the rhythm path's load (into V3a's low-Z grid node)
         const auto c22 = c.addNode(), ld = c.addNode(), g2a = c.addNode();
@@ -456,14 +465,15 @@ void MarkIICPlusStyleAmplifierProcessor::buildChannel (Channel& ch)
 
     // ================================================================ preamp: V1a -> tone stack -> Volume 1 -> ... -> V3b
     {
-        auto b = buildPreamp (ch.pre0, ch.pre, ch.pre2, 416.0, 418.0, 420.0);
+        auto b = buildPreamp (ch.pre0, ch.pre, ch.pre2, 416.0, 418.0, 420.0, gainThetaFor (sampleRate));
         ch.p2SrcV2 = b.src3V2;  ch.p2SrcV3 = b.srcV3;  ch.p2SrcV2a = b.src3V2a;  ch.p2SrcX = b.src3X;  ch.pX = b.x;
-        ch.p0SrcV1 = b.src0V1;  ch.p0SrcIn = b.srcIn;  ch.p0Wiper = b.wiper;  ch.pSrcG1b = b.srcG1b;
-        ch.pSrcV1 = b.srcV1;  ch.pSrcV2 = b.srcV2;
+        ch.p0SrcV1 = b.src0V1;  ch.p0SrcIn = b.srcIn;  ch.p0Wiper = b.wiper;  ch.pSrcP1b = b.srcP1b;
+        ch.pSrcV2 = b.srcV2;
         ch.rTrebleTop = b.rTrebleTop;  ch.rTrebleBottom = b.rTrebleBottom;  ch.rBass = b.rBass;  ch.rMid = b.rMid;
         ch.capBass = b.capBass;  ch.capMid = b.capMid;
         ch.rVol1Top = b.rVol1Top;  ch.rVol1Bot = b.rVol1Bot;  ch.rBrightSeries = b.rBrightSeries;
         ch.rGainTop = b.rGainTop;  ch.rGainBot = b.rGainBot;  ch.rLeadMute = b.rLeadMute;  ch.rLeadMaster = b.rLeadMaster;
+        ch.rGainTop0 = b.rGainTop0;  ch.rGainBot0 = b.rGainBot0;  ch.rLeadMute0 = b.rLeadMute0;
         ch.pPlateV1a = b.plateV1a;  ch.pPlateV1b = b.plateV1b;  ch.pPlateV2a = b.plateV2a;  ch.pPlateV2b = b.plateV2b;
         ch.pPlateV3a = b.plateV3a;  ch.pFollower = b.follower;  ch.pToneOut = b.toneOut;
     }
@@ -640,6 +650,9 @@ void MarkIICPlusStyleAmplifierProcessor::updatePots (const Knobs& k)
         p.setResistance (ch.rGainBot, gainBottom);
         p.setResistance (ch.rGainTop, juce::jmax (1.0, 1.0e6 - gainBottom));
         p.setResistance (ch.rLeadMute, k.channel == 1 ? 100.0e6 : 1.0);
+        p0.setResistance (ch.rGainBot0, gainBottom);
+        p0.setResistance (ch.rGainTop0, juce::jmax (1.0, 1.0e6 - gainBottom));
+        p0.setResistance (ch.rLeadMute0, k.channel == 1 ? 100.0e6 : 1.0);
         ch.pre2.setResistance (ch.rLeadMaster, leadMasterR);
         ch.power.setResistance (ch.rMaster, masterBottom);
         ch.power.setResistance (ch.rMasterTop, juce::jmax (1.0, 1.0e6 - masterBottom));
@@ -730,7 +743,6 @@ void MarkIICPlusStyleAmplifierProcessor::updateSupply (Channel& ch) const
     ch.pre2.setSource (ch.p2SrcV3, rail (ch.sD, 480.0)); // V3a/V3b from B+2
     ch.pre.setSource (ch.pSrcV2, rail (ch.sE, 480.0));   // V2a from B+3
     ch.pre2.setSource (ch.p2SrcV2, rail (ch.sE, 480.0)); // V2b from B+3
-    ch.pre.setSource (ch.pSrcV1, rail (ch.sF, 480.0));   // V1a/V1b from B+4
     ch.pre0.setSource (ch.p0SrcV1, rail (ch.sF, 480.0));
     ch.vScreen = rail (ch.sB, 560.0);
 }
@@ -841,7 +853,7 @@ double MarkIICPlusStyleAmplifierProcessor::debugVoltage (Probe p) const noexcept
     switch (p)
     {
         case Probe::v1aPlate: return ch.pre0.voltage (ch.pPlateV1a);
-        case Probe::v1bPlate: return ch.pre.voltage (ch.pPlateV1b);
+        case Probe::v1bPlate: return ch.pre0.voltage (ch.pPlateV1b);
         case Probe::v2aPlate: return ch.pre.voltage (ch.pPlateV2a);
         case Probe::v2bPlate: return ch.pre2.voltage (ch.pPlateV2b);
         case Probe::v3aPlate: return ch.pre2.voltage (ch.pPlateV3a);
@@ -950,10 +962,9 @@ void MarkIICPlusStyleAmplifierProcessor::prepare (double newSampleRate, int, int
             ch.pre2.setSource (ch.p2SrcV3, ch.supply.voltage (ch.sD));
             ch.pre2.setSource (ch.p2SrcV2, ch.supply.voltage (ch.sE));
             ch.pre.setSource (ch.pSrcV2, ch.supply.voltage (ch.sE));
-            ch.pre.setSource (ch.pSrcV1, ch.supply.voltage (ch.sF));
             ch.pre0.setSource (ch.p0SrcV1, ch.supply.voltage (ch.sF));
             passOk = ch.pre0.prepare (newSampleRate) && passOk;
-            ch.pre.setSource (ch.pSrcG1b, ch.pre0.voltage (ch.p0Wiper));
+            ch.pre.setSource (ch.pSrcP1b, ch.pre0.voltage (ch.pPlateV1b));
             passOk = ch.pre.prepare (newSampleRate) && passOk;
             ch.pre2.setSource (ch.p2SrcV2a, ch.pre.voltage (ch.pPlateV2a));
             ch.pre2.setSource (ch.p2SrcX, ch.pre.voltage (ch.pX));
@@ -989,7 +1000,7 @@ void MarkIICPlusStyleAmplifierProcessor::prepare (double newSampleRate, int, int
                              + (vV2 - ch.pre2.voltage (ch.pPlateV2b)) / 270.0e3;
             const double vV1 = ch.supply.voltage (ch.sF);
             const double iV1 = (vV1 - ch.pre0.voltage (ch.pPlateV1a)) / 150.0e3
-                             + (vV1 - ch.pre.voltage (ch.pPlateV1b)) / 100.0e3;
+                             + (vV1 - ch.pre0.voltage (ch.pPlateV1b)) / 100.0e3;
             ipRun += 0.5 * ((ipA + ipB) - ipRun);
             isRun += 0.5 * ((isA + isB) - isRun);
             iPiRun += 0.5 * (iPi - iPiRun);
@@ -1017,7 +1028,6 @@ void MarkIICPlusStyleAmplifierProcessor::prepare (double newSampleRate, int, int
         ch.pre2.setSource (ch.p2SrcV3, ch.supply.voltage (ch.sD));
         ch.pre2.setSource (ch.p2SrcV2, ch.supply.voltage (ch.sE));
         ch.pre.setSource (ch.pSrcV2, ch.supply.voltage (ch.sE));
-        ch.pre.setSource (ch.pSrcV1, ch.supply.voltage (ch.sF));
         ch.pre0.setSource (ch.p0SrcV1, ch.supply.voltage (ch.sF));
         ch.pre0.saveDynamicState (ch.pre0Rest);
         ch.pre.saveDynamicState (ch.preRest);
@@ -1172,7 +1182,7 @@ void MarkIICPlusStyleAmplifierProcessor::process (juce::AudioBuffer<float>& buff
             const double x = std::isfinite (data[i]) ? inputLimit ((double) data[i]) : 0.0;
             ch.pre0.setSource (ch.p0SrcIn, x);
             const bool okPre0 = ch.pre0.solveSample();
-            ch.pre.setSource (ch.pSrcG1b, ch.pre0.voltage (ch.p0Wiper));
+            ch.pre.setSource (ch.pSrcP1b, ch.pre0.voltage (ch.pPlateV1b));
             const bool okPre1 = ch.pre.solveSample();
             ch.pre2.setSource (ch.p2SrcV2a, ch.pre.voltage (ch.pPlateV2a));
             ch.pre2.setSource (ch.p2SrcX, ch.pre.voltage (ch.pX));
