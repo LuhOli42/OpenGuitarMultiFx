@@ -485,12 +485,18 @@ double AC15StyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double to
     }
     const double raw = kneeOut;
 
-    const double shelfCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmShelfHz / juce::jmax (1.0, sampleRate));
-    ch.bmToneState += shelfCoeff * (raw - ch.bmToneState);
-    // The fixed shelf missed the full-netlist response at both quiet and driven chord levels.
-    // Use the already-smoothed drive envelope to fit that level-dependent difference.
-    const double hfGain = 1.16 - 0.42 * ch.bmEnvelope / (ch.bmEnvelope + 2.0);
-    ch.bmOutput = bmLevelTrim * ch.bmTail.process (ch.bmToneState + hfGain * (raw - ch.bmToneState));
+    // Two level-dependent shelves, fitted to the full netlist on chords at two levels and the 100 Hz level sweep
+    // (2026-12-23, after the E02 knee ADAA): the driven full stage loses bass against its mids (the 90 Hz shelf's
+    // upper gain falls with drive) while the quiet one keeps a brighter top than one shelf can give (2.4 kHz shelf).
+    // Internal full-vs-reduced consistency only, not a measured AC15.
+    const double drive = ch.bmEnvelope / (ch.bmEnvelope + bmShelfDriveKnee);
+    const double lowCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmShelfHz / juce::jmax (1.0, sampleRate));
+    ch.bmToneState += lowCoeff * (raw - ch.bmToneState);
+    const double shaped = ch.bmToneState + (bmShelfHfGain - bmShelfHfDrive * drive) * (raw - ch.bmToneState);
+    const double trebleCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmTrebleHz / juce::jmax (1.0, sampleRate));
+    ch.bmTrebleState += trebleCoeff * (shaped - ch.bmTrebleState);
+    const double treble = ch.bmTrebleState + (bmTrebleGain - bmTrebleDrive * drive) * (shaped - ch.bmTrebleState);
+    ch.bmOutput = bmLevelTrim * ch.bmTail.process (treble);
     return ch.bmOutput;
 }
 
@@ -610,6 +616,7 @@ void AC15StyleAmplifierProcessor::prepare (double newSampleRate, int, int)
         ch.bmPrevU = 0.0;
         ch.bmOutput = 0.0;
         ch.bmToneState = 0.0;
+        ch.bmTrebleState = 0.0;
     }
     updatePots (lastKnobs);
 

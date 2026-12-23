@@ -122,3 +122,9 @@ solve the regression and were reverted; the original 0.9 remains.
 The 0.3 mH value is a model calibration from this regression, not a measured Uberschall cabinet impedance. An actual
 cabinet impedance sweep is still needed to validate physical fidelity. The production change affects the full
 netlist's speaker load; the reduced path and the test limits are unchanged.
+
+## 0.3 mH speaker calibration reverted (2026-12-23)
+
+After the E02 solver work, the generic 1.1 mH voice coil gives a 0.025 % full-path failure fraction on the
+driven-chord lock (bound 2 %). The regression the 0.3 mH value had worked around no longer exists, so the speaker
+is back on the shared `speakerModel()`. Full vs reduced: level 1.30 dB, band 3.36 dB (bounds 2.0 / 6.0).
