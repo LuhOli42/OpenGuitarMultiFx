@@ -1,0 +1,679 @@
+{
+  "version": 1,
+  "scope": "CI smoke gate: same pinned toolchain image as the baseline report.",
+  "jobs": {
+    "ts-low": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": "tones.0.thd_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.even_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.odd_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.nonharmonic_to_fundamental_db",
+        "max_abs_delta": 1.0,
+        "reason": "nonharmonic floor (aliasing and noise; not alias-only)"
+      }
+    ],
+    "ts-hot": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": "tones.0.thd_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.even_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.odd_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.nonharmonic_to_fundamental_db",
+        "max_abs_delta": 1.0,
+        "reason": "nonharmonic floor (aliasing and noise; not alias-only)"
+      }
+    ],
+    "ts-imd": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": "tones.0.imd_order_2_3_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.nonharmonic_to_fundamental_db",
+        "max_abs_delta": 1.0,
+        "reason": "nonharmonic floor (aliasing and noise; not alias-only)"
+      }
+    ],
+    "ts-silence": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      }
+    ],
+    "ts-single-coil-note": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      }
+    ],
+    "ts-humbucker-note": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      }
+    ],
+    "ac15-sine-hot": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": "tones.0.thd_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.even_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.odd_ratio",
+        "max_abs_delta": 0.01,
+        "reason": "breakup character at equal level"
+      },
+      {
+        "metric": "tones.0.nonharmonic_to_fundamental_db",
+        "max_abs_delta": 1.0,
+        "reason": "nonharmonic floor (aliasing and noise; not alias-only)"
+      }
+    ],
+    "ac15-chord": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      }
+    ],
+    "uberschall-palm-mute": [
+      {
+        "metric": "channels.0.rms_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.peak_dbfs",
+        "max_abs_delta": 0.1,
+        "reason": "level drift; far above CI float noise, below audible"
+      },
+      {
+        "metric": "channels.0.dc",
+        "max_abs_delta": 0.0001,
+        "reason": "DC offset drift"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "20-120"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "120-400"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "400-1600"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "1600-6000"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      },
+      {
+        "metric": [
+          "channels",
+          "0",
+          "bands_dbfs",
+          "6000-24000.0"
+        ],
+        "max_abs_delta": 0.1,
+        "reason": "spectral shape at equal RMS"
+      }
+    ]
+  }
+}
