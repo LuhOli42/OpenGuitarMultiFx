@@ -5,6 +5,16 @@ A component-level model of the **Mesa/Boogie Mark IIC+**, built from Bancika's "
 
 Display name: **Mark IIC+-Style Amplifier** (trademark-safe convention).
 
+## 2026-12-22: V1b in block 1, gain-block theta at 2x (E02 follow-up)
+* **V1b moved into block 1** with Volume 1 and the tone stack. Block 2 used to drive V1b's grid from the wiper voltage
+  as an ideal source, so V1b's grid current could not clamp and its Miller capacitance filtered nothing. Block 1 now
+  carries V1b's load as a copy (47nF -> X 100K || 3.3M, 22nF -> 680K -> Lead Drive -> V2a's grid 470K with 120 pF +
+  ~51 x cgp), and block 2 is driven from V1b's plate. Level unchanged (AmpAudibleOutput 0.1496 -> 0.1497).
+* **Gain blocks at theta 0.9 when oversampled** (`gainBlockTheta` / `gainThetaFor`): the saturating plates rang sample
+  to sample at theta 0.6, which is why 2x did nothing for this amp. Registry now 1x / 2x / 2x; Normal 1318 Hz max drive
+  -19.9 -> -26.5 dB, 330 Hz -27.4 -> -35.0 dB. Details and numbers: docs/circuits/Oversampling.md, last section.
+* The "Three solver blocks" note below is superseded on one point: V1b is in block 1, not block 2.
+
 ## 2026-12-13: power-knee ADAA (E02)
 The reducedOrder power stage's knee (n = 6) is anti-aliased with first-order ADAA (`KneeAdaa.h`, flag `kneeAdaa`). At
 max drive the "digital" content of this amp is mostly aliasing of the 36th / 37th harmonics (inharmonic families at

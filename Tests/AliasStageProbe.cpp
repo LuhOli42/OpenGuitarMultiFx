@@ -7,6 +7,7 @@
 #include "../Source/Effects/DiezelStyleAmplifierProcessor.h"
 #include "../Source/Effects/BognerUberschallStyleAmplifierProcessor.h"
 #include "../Source/Effects/ENGLPowerballStyleAmplifierProcessor.h"
+#include "../Source/Effects/EVH5150StyleAmplifierProcessor.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_dsp/juce_dsp.h>
@@ -99,6 +100,12 @@ public:
         const int order = 15 + (mult >= 4 ? 2 : (mult >= 2 ? 1 : 0)), n = 1 << order;
         const double f0 = bin * sr / n;
         maxDrive (fx);
+        // PROBE_SET="Name=value;Name=value": override parameters by name (any page), normalised 0..1, for A/B runs
+        for (auto& kv : juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("PROBE_SET", {}), ";", ""))
+            for (auto& page : fx.getParameterPages())
+                for (auto* p : page)
+                    if (p->getName (64) == kv.upToFirstOccurrenceOf ("=", false, false))
+                        p->setValueNotifyingHost (kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
         fx.prepare (sr, 256, 1);
         const int warm = (int) sr;
         std::vector<std::vector<float>> rec (taps.size(), std::vector<float> ((size_t) n * 2, 0.0f));
@@ -127,6 +134,15 @@ public:
                         rec[t][(size_t) (i - warm)] = (float) taps[t].second();
             }
         }
+        // PROBE_DUMP=<dir>: the first 4096 recorded samples of every tap, one text file per tap, for waveform checks
+        if (const auto dir = juce::SystemStats::getEnvironmentVariable ("PROBE_DUMP", {}); dir.isNotEmpty())
+            for (size_t t = 0; t < useTaps.size(); ++t)
+            {
+                juce::String txt;
+                for (int i = 0; i < 4096; ++i)
+                    txt << juce::String (rec[t][(size_t) i], 6) << "\n";
+                juce::File (dir).getChildFile (title + "_" + useTaps[t].first + "_" + juce::String ((int) sr) + ".txt").replaceWithText (txt);
+            }
         juce::String line = title + "  " + juce::String (f0, 0) + " Hz @" + juce::String (amp, 2) + ":";
         for (size_t t = 0; t < useTaps.size(); ++t)
         {
@@ -190,6 +206,43 @@ public:
             logMessage ("first failure at sample " + juce::String (firstFail));
             return;
         }
+        if (juce::SystemStats::getEnvironmentVariable ("ALIAS_STAGES", {}) == "resp")
+        {
+            // Small-signal response (1 mV, default knobs) at a few frequencies, for A/B of integration rules: dB re 1 kHz
+            beginTest ("small-signal response");
+            for (int which = 0; which < 2; ++which)
+            {
+                juce::String line = which == 0 ? "MarkIIC+" : "5150";
+                double ref = 0.0;
+                for (double f : { 1000.0, 4000.0, 8000.0, 12000.0, 16000.0 })
+                {
+                    std::unique_ptr<EffectProcessor> fx;
+                    MarkIICPlusStyleAmplifierProcessor::reducedOrder = true;
+                    EVH5150StyleAmplifierProcessor::reducedOrder = true;
+                    const juce::ScopedValueSetter<double> gt (MarkIICPlusStyleAmplifierProcessor::gainBlockTheta,
+                                                              juce::SystemStats::getEnvironmentVariable ("PROBE_GAIN_THETA", "0").getDoubleValue());
+                    if (which == 0) fx = std::make_unique<MarkIICPlusStyleAmplifierProcessor>();
+                    else fx = std::make_unique<EVH5150StyleAmplifierProcessor>();
+                    const double sr = juce::jmax (48000.0, juce::SystemStats::getEnvironmentVariable ("PROBE_SR", "48000").getDoubleValue());
+                    fx->prepare (sr, 256, 1);
+                    juce::AudioBuffer<float> buf (1, 256);
+                    double acc = 0.0; int cnt = 0;
+                    for (int base = 0; base < (int) sr; base += 256)
+                    {
+                        for (int j = 0; j < 256; ++j)
+                            buf.setSample (0, j, (float) (0.001 * std::sin (2.0 * juce::MathConstants<double>::pi * f * (base + j) / sr)));
+                        fx->process (buf);
+                        if (base > (int) sr / 2)
+                            for (int j = 0; j < 256; ++j) { acc += juce::square ((double) buf.getSample (0, j)); ++cnt; }
+                    }
+                    const double db = 10.0 * std::log10 (acc / cnt + 1e-30);
+                    if (f == 1000.0) ref = db;
+                    line << "  " << juce::String (f / 1000.0, 0) << "k " << juce::String (db - ref, 2);
+                }
+                logMessage (line);
+            }
+            return;
+        }
         beginTest ("alias by stage");
         // PROBE_THETA: the netlists' default integration rule (blocks that set their own keep it) -- an experiment knob
         const double thetaOverride = juce::SystemStats::getEnvironmentVariable ("PROBE_THETA", "0").getDoubleValue();
@@ -223,6 +276,8 @@ public:
                 {
                     MarkIICPlusStyleAmplifierProcessor::reducedOrder = true;
                     MarkIICPlusStyleAmplifierProcessor::kneeAdaa = juce::SystemStats::getEnvironmentVariable ("KNEE_ADAA", "1") != "0";
+                    const juce::ScopedValueSetter<double> gt (MarkIICPlusStyleAmplifierProcessor::gainBlockTheta,
+                                                              juce::SystemStats::getEnvironmentVariable ("PROBE_GAIN_THETA", "0").getDoubleValue());
                     MarkIICPlusStyleAmplifierProcessor m;
                     using P = MarkIICPlusStyleAmplifierProcessor::Probe;
                     probe ("MarkIIC+", m, { { "v1a", [&] { return m.debugVoltage (P::v1aPlate); } },
@@ -261,6 +316,23 @@ public:
                     logMessage ("    solver failures " + juce::String (e.getSolveFailureRate() * 100.0, 3) + " %" + ", recoveries " + juce::String (e.debugRecoveries())
                                 + "; failed pre/tone/post " + juce::String (e.debugFailedSamples (0)) + "/" + juce::String (e.debugFailedSamples (1)) + "/" + juce::String (e.debugFailedSamples (2))
                                 + ", worst iterations " + juce::String (e.debugWorstIterations (0)) + "/" + juce::String (e.debugWorstIterations (1)) + "/" + juce::String (e.debugWorstIterations (2)));
+                }
+                if (only.isEmpty() || only.contains ("5150"))
+                {
+                    EVH5150StyleAmplifierProcessor::reducedOrder = true;
+                    EVH5150StyleAmplifierProcessor::kneeAdaa = juce::SystemStats::getEnvironmentVariable ("KNEE_ADAA", "1") != "0";
+                    EVH5150StyleAmplifierProcessor v;
+                    using P = EVH5150StyleAmplifierProcessor::Probe;
+                    probe ("5150", v, { { "v1a", [&] { return v.debugVoltage (P::v1aPlate); } },
+                                        { "v1b", [&] { return v.debugVoltage (P::v1bPlate); } },
+                                        { "v2a", [&] { return v.debugVoltage (P::v2aPlate); } },
+                                        { "v2b", [&] { return v.debugVoltage (P::v2bPlate); } },
+                                        { "v5b", [&] { return v.debugVoltage (P::v5bPlate); } },
+                                        { "v5a", [&] { return v.debugVoltage (P::v5aPlate); } },
+                                        { "tone", [&] { return v.debugVoltage (P::toneStackOut); } },
+                                        { "rec", [&] { return v.debugVoltage (P::recoveryPlate); } },
+                                        { "spk", [&] { return v.debugVoltage (P::speaker); } } }, bin, amp);
+                    logMessage ("    solver failures " + juce::String (v.getSolveFailureRate() * 100.0, 3) + " %");
                 }
                 if (only.isEmpty() || only.contains ("Bogner"))
                 {
