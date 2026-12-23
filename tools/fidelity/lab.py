@@ -416,6 +416,44 @@ def compare_limits(baseline, candidate, limits):
     return failures
 
 
+# Default CI budgets. The CI renders run in one pinned toolchain image and repeat bit-identically, so any drift at
+# all is a code change; these budgets sit far above float noise (0 measured) and well below a change worth hearing
+# (a 0.5 dB band tilt, a few % more THD). A DSP change that moves a smoke job past them must regenerate the
+# baseline in the same PR, with the measured difference in its description.
+LEVEL_BUDGET_DB = 0.1
+DC_BUDGET = 1e-4
+DISTORTION_RATIO_BUDGET = 0.01
+NONHARMONIC_BUDGET_DB = 1.0
+
+
+def make_limits(report):
+    """Per-job limits for every measured metric of a report: levels, bands, DC, and the coherent THD/IMD/
+    nonharmonic numbers where the input is a tone. Silent/invalid tone rows are skipped, not given a budget."""
+    jobs = {}
+    for row in report['jobs']:
+        if row.get('status') != 'measured':
+            raise ValueError(f"unmeasured job: {row.get('id')}")
+        rules = []
+        def add(metric, budget, reason):
+            rules.append(dict(metric=metric, max_abs_delta=budget, reason=reason))
+        for ch, c in enumerate(row['channels']):
+            for m in ['rms_dbfs', 'peak_dbfs']:
+                add(f'channels.{ch}.{m}', LEVEL_BUDGET_DB, 'level drift; far above CI float noise, below audible')
+            add(f'channels.{ch}.dc', DC_BUDGET, 'DC offset drift')
+            for band in c.get('bands_dbfs', {}):
+                add(['channels', str(ch), 'bands_dbfs', band], LEVEL_BUDGET_DB, 'spectral shape at equal RMS')
+        for ch, t in enumerate(row.get('tones', [])):
+            if not t.get('valid'):
+                continue
+            for m in ['thd_ratio', 'even_ratio', 'odd_ratio', 'imd_order_2_3_ratio']:
+                if m in t:
+                    add(f'tones.{ch}.{m}', DISTORTION_RATIO_BUDGET, 'breakup character at equal level')
+            add(f'tones.{ch}.nonharmonic_to_fundamental_db', NONHARMONIC_BUDGET_DB,
+                'nonharmonic floor (aliasing and noise; not alias-only)')
+        jobs[row['id']] = rules
+    return dict(version=1, scope='CI smoke gate: same pinned toolchain image as the baseline report.', jobs=jobs)
+
+
 def main():
     parser = argparse.ArgumentParser(__doc__)
     sub = parser.add_subparsers(dest="command",required=True)
@@ -433,6 +471,9 @@ def main():
     budget.add_argument('--tolerance-db',type=float,
                          help='Explicit RMS/peak/band drift budget; not a perceptual fidelity threshold')
     budget.add_argument('--limits',type=Path,help='Versioned per-job metric limits with rationale')
+    limits = sub.add_parser('limits', help='write the default CI limits for a baseline report')
+    limits.add_argument('report',type=Path)
+    limits.add_argument('--out',type=Path,required=True)
     listen = sub.add_parser('listen')
     listen.add_argument('reference',type=Path)
     listen.add_argument('candidate',type=Path)
@@ -442,6 +483,7 @@ def main():
     try:
         if args.command == "corpus": corpus(args.out)
         elif args.command == "validate": print(f"Validated {len(validate_manifest(args.manifest))} inputs")
+        elif args.command == 'limits': save_json(args.out, make_limits(json.loads(args.report.read_text())))
         elif args.command == 'listen': listening_pair(args.reference,args.candidate,args.out,args.seed)
         elif args.command == 'compare':
             before, after = json.loads(args.baseline.read_text()),json.loads(args.candidate.read_text())

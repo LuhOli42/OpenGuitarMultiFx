@@ -44,6 +44,32 @@
       "sample_rate": 48000,
       "quality": "high",
       "block": 128
+    },
+    {
+      "id": "ac15-sine-hot",
+      "effect": "AC15StyleAmplifier",
+      "input": "sine-hot",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128
+    },
+    {
+      "id": "ac15-chord",
+      "effect": "AC15StyleAmplifier",
+      "input": "chord",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
+    },
+    {
+      "id": "uberschall-palm-mute",
+      "effect": "BognerUberschallStyleAmplifier",
+      "input": "palm-mute",
+      "quality": "high",
+      "sample_rate": 48000,
+      "block": 128,
+      "seconds": 2
     }
   ]
 }

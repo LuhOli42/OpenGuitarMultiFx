@@ -62,6 +62,27 @@ class Measurements(unittest.TestCase):
         limits['jobs']['a'] = []
         with self.assertRaises(ValueError): lab.compare_limits(a,b,limits)
 
+    def test_default_limits_cover_every_metric_and_catch_breakup(self):
+        a = {'manifest_sha256':'m','matrix_sha256':'x','jobs':[
+            {'id':'a','status':'measured','configuration':{},'input_sha256':'i',
+             'channels':[{'rms_dbfs':-12.,'peak_dbfs':-6.,'dc':0.,'bands_dbfs':{'20-120':-30.}}],
+             'tones':[{'valid':True,'thd_ratio':.1,'even_ratio':.05,'odd_ratio':.08,
+                       'nonharmonic_to_fundamental_db':-60.}]},
+            {'id':'quiet','status':'measured','configuration':{},'input_sha256':'j',
+             'channels':[{'rms_dbfs':-300.,'peak_dbfs':-300.,'dc':0.,'bands_dbfs':{}}],
+             'tones':[{'valid':False,'reason':'floor'}]}]}
+        limits = lab.make_limits(a)
+        self.assertEqual(set(limits['jobs']), {'a','quiet'})
+        self.assertEqual(lab.compare_limits(a,copy.deepcopy(a),limits),[])
+        b = copy.deepcopy(a)
+        b['jobs'][0]['tones'][0]['odd_ratio'] += .05
+        self.assertEqual(len(lab.compare_limits(a,b,limits)),1)
+        b = copy.deepcopy(a)
+        b['jobs'][0]['channels'][0]['bands_dbfs']['20-120'] += .5
+        self.assertEqual(len(lab.compare_limits(a,b,limits)),1)
+        a['jobs'][1]['status'] = 'error'
+        with self.assertRaises(ValueError): lab.make_limits(a)
+
     def test_cubic_thd(self):
         sr = 48000
         x = np.sin(2*np.pi*997*np.arange(sr*2)/sr)

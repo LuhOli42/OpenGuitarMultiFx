@@ -350,7 +350,10 @@ int main (int argc, char* argv[])
             const auto value = a.fromLastOccurrenceOf ("=", false, false);
             if (value.isEmpty() || ! value.containsOnly ("0123456789") || value.length() > 5
                 || value.getIntValue() < 1 || value.getIntValue() > 16384)
+            {
+                std::cerr << "invalid block size: " << value << " (1-16384)\n";
                 return 2;
+            }
             renderBlock = value.getIntValue();
         }
         else if (a.containsChar ('='))

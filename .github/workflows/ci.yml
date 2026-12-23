@@ -127,6 +127,11 @@ jobs:
               --matrix tools/fidelity/smoke.json \
               --renderer build-x86_64/Tests/OpenGuitarMultiFx_RenderFx_artefacts/Release/OpenGuitarMultiFx_RenderFx \
               --out /src/fidelity-artifacts/render
+            # The gate: same pinned image as the baseline, so any drift is a code change. A DSP change that
+            # moves a smoke job regenerates both files from the uploaded artifact (docs/FidelityLab.md).
+            python3 tools/fidelity/lab.py compare tools/fidelity/baselines/ci-smoke.json \
+              /src/fidelity-artifacts/render/report.json \
+              --limits tools/fidelity/baselines/ci-smoke-limits.json
           '
 
       - name: Preserve fidelity WAVs and reports
