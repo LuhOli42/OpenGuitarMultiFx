@@ -3,6 +3,7 @@
 #include "EffectProcessor.h"
 #include "NodalCircuit.h"
 #include "TubeAmpCommon.h"
+#include "GridBlocking.h"
 
 #include <array>
 
@@ -99,6 +100,10 @@ public:
     double railScreens() const noexcept { return channels[0].supply.voltage (channels[0].sB); }
     double railPhaseInverter() const noexcept { return channels[0].supply.voltage (channels[0].sC); }
     double railPreamp() const noexcept { return channels[0].supply.voltage (channels[0].sD); }
+    double railPre() const noexcept { return railPreamp(); }
+    /** E03.1 dev probes: the plate / screen draw the supply was last loaded with, amps. */
+    double supplyCurrentPlates() const noexcept { return channels[0].lastIA; }
+    double supplyCurrentScreens() const noexcept { return channels[0].lastIB; }
     /** Development/test hook: the 27k negative-feedback resistor (a huge value opens the loop). */
     void debugSetFeedbackResistance (double ohms);
     /** Test hook: replaces the speaker by a plain resistor (the condition of Kuehnel's published measurements). */
@@ -149,6 +154,9 @@ private:
         NodalCircuit::Node wPowerDrive = 0;              // reducedOrder only: the divider's wiper (feeds behavioralPowerStage)
         double screenDropA = 0.0, screenDropB = 0.0;
         double vScreen = 450.0;
+        double lastIA = 0.0, lastIB = 0.0; // E03.1 dev probes
+        double bmPiHpState = 0.0;
+        tubeamp::GridBlocking piBlock;     // E03.1: the LTP input grid's coupling-cap charge (reducedOrder only)
 
         // reducedOrder only: behavioural power stage state (see behavioralPowerStage())
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0;

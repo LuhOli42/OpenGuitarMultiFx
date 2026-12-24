@@ -444,7 +444,8 @@ void TwinReverbStyleAmplifierProcessor::updatePots (const Knobs& k)
     lastKnobs = k;
     const double biasVolts = -42.0 - 20.0 * k.bias; // a plausible +-10 V trim range around the printed -52 V
     const double rectifier = rectifierResistance * (0.05 + 0.95 * k.tubeFeel);
-    const double feedbackR = feedbackOverride > 0.0 ? feedbackOverride : feedbackResistor / (1.0 + 1.5 * (1.0 - k.tubeFeel));
+    static const double tmpNfb = std::getenv ("TWX_TMP_TWINNFB") ? std::atof (std::getenv ("TWX_TMP_TWINNFB")) : 0.0; // TMP E03.1
+    const double feedbackR = tmpNfb > 0.0 ? tmpNfb : feedbackOverride > 0.0 ? feedbackOverride : feedbackResistor / (1.0 + 1.5 * (1.0 - k.tubeFeel));
 
     for (auto& ch : channels)
     {
@@ -493,8 +494,14 @@ void TwinReverbStyleAmplifierProcessor::recover (Channel& ch) const
 void TwinReverbStyleAmplifierProcessor::updateSupply (Channel& ch) const
 {
     const double n = (double) juce::jmax (1, ch.sumCount);
-    ch.supply.setCurrentSource (ch.iA, -juce::jlimit (0.0, 1.6, ch.sumPlate / n));
-    ch.supply.setCurrentSource (ch.iB, -juce::jlimit (0.0, 0.3, ch.sumScreen / n));
+    ch.lastIA = juce::jlimit (0.0, 1.6, ch.sumPlate / n);
+    ch.lastIB = juce::jlimit (0.0, 0.3, ch.sumScreen / n);
+    static const bool tmpFix = std::getenv ("TWX_TMP_TWINFIX") != nullptr; // TMP E03.1 probe
+    if (! tmpFix)
+    {
+        ch.supply.setCurrentSource (ch.iA, -juce::jlimit (0.0, 1.6, ch.sumPlate / n));
+        ch.supply.setCurrentSource (ch.iB, -juce::jlimit (0.0, 0.3, ch.sumScreen / n));
+    }
     ch.supply.solveSample();
     ch.sumPlate = ch.sumScreen = 0.0;
     ch.sumCount = 0;

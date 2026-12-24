@@ -93,6 +93,9 @@ public:
     double railScreens() const noexcept { return channels[0].supply.voltage (channels[0].sB); }
     double railPhaseInverter() const noexcept { return channels[0].supply.voltage (channels[0].sC); }
     double railPreamp() const noexcept { return channels[0].supply.voltage (channels[0].sD); }
+    double railPre() const noexcept { return railPreamp(); }
+    double supplyCurrentPlates() const noexcept { return channels[0].lastIA; } // E03.1 dev probes, amps
+    double supplyCurrentScreens() const noexcept { return channels[0].lastIB; }
     double debugIterations (int block) const noexcept;
     long long debugPreFailures() const noexcept { return failuresPre; }
     long long debugPowerFailures() const noexcept { return failuresPower; }
@@ -132,6 +135,7 @@ private:
                            wBias = 0, wFeedback = 0;
         double screenDropA = 0.0, screenDropB = 0.0;
         double vScreen = 458.0;
+        double lastIA = 0.0, lastIB = 0.0;
 
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0, bmDcState = 0.0;
         double bmPrevU = 0.0; // the knee\'s previous normalised input (ADAA)

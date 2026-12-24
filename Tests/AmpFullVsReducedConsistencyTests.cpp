@@ -226,8 +226,16 @@ public:
                         supplyTrace[0].push_back (amp.railPre());
                         supplyTrace[1].push_back (amp.supplyCurrentPlates() * 1000.0);
                         supplyTrace[2].push_back (amp.supplyCurrentScreens() * 1000.0);
-                        supplyTrace[3].push_back (amp.debugVoltage (Amp::Probe::piGrid));
-                        supplyTrace[4].push_back (amp.debugVoltage (Amp::Probe::powerGridA));
+                        if constexpr (requires { Amp::Probe::piGrid; })
+                        {
+                            supplyTrace[3].push_back (amp.debugVoltage (Amp::Probe::piGrid));
+                            supplyTrace[4].push_back (amp.debugVoltage (Amp::Probe::powerGridA));
+                        }
+                        else
+                        {
+                            supplyTrace[3].push_back (amp.debugVoltage (Amp::Probe::phaseInverterGrid));
+                            supplyTrace[4].push_back (amp.debugVoltage (Amp::Probe::powerGridA));
+                        }
                     }
                 for (int i = 0; i < len; ++i)
                 {
@@ -675,6 +683,13 @@ public:
                          << "/" << juce::String (seg (q, tWeak2 + 0.05, tWeak2 + 0.15), 1) << "/"
                          << juce::String (seg (q, tPause - 0.1, tPause), 1);
                 logMessage (line);
+                if (std::getenv ("AMP_DYNDUMP") != nullptr) // 5 ms means of the power grid / PI grid from the release on
+                {
+                    juce::String d = "DYNDUMP " + juce::String (ampName) + (red ? " red " : " full") + " elG/piG/Ia";
+                    for (double t = tWeak2 - 0.02; t < tWeak2 + 0.5; t += 0.01)
+                        d << " " << juce::String (seg (4, t, t + 0.01), 0) << "/" << juce::String (seg (3, t, t + 0.01), 0) << "/" << juce::String (seg (1, t, t + 0.01), 0);
+                    logMessage (d);
+                }
             }
             if (std::getenv ("AMP_DYNENV") != nullptr) // the 10 ms envelope around the strong note's attack and release
             {

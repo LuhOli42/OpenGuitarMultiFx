@@ -1,4 +1,5 @@
 #include "BassmanStyleAmplifierProcessor.h"
+#include <cstdio>
 #include "PotTaper.h"
 #include "DualMono.h"
 #include "IconKit.h"
@@ -495,7 +496,8 @@ void BassmanStyleAmplifierProcessor::updatePots (const Knobs& k)
     // Tube Feel: the supply's series resistance (sag) and the feedback fraction. 1 = the real amp; 0 = a stiff supply
     // (5% of the sag) and 2.5x the feedback.
     const double rectifier = rectifierResistance * (0.05 + 0.95 * k.tubeFeel);
-    const double feedbackR = feedbackOverride > 0.0 ? feedbackOverride : feedbackResistor / (1.0 + 1.5 * (1.0 - k.tubeFeel));
+    static const double tmpNfb = std::getenv ("TWX_TMP_BMNFB") ? std::atof (std::getenv ("TWX_TMP_BMNFB")) : 0.0; // TMP E03.1
+    const double feedbackR = tmpNfb > 0.0 ? tmpNfb : feedbackOverride > 0.0 ? feedbackOverride : feedbackResistor / (1.0 + 1.5 * (1.0 - k.tubeFeel));
 
     for (auto& ch : channels)
     {
@@ -562,8 +564,19 @@ void BassmanStyleAmplifierProcessor::updateSupply (Channel& ch) const
     const double n = (double) juce::jmax (1, ch.sumCount);
     // The supply sees what two output tubes can physically draw (a 5881 peaks around 0.4 A): a solver excursion in the
     // power block must not be able to turn into an absurd current that wrecks the rails of every other stage.
-    ch.supply.setCurrentSource (ch.iA, -juce::jlimit (0.0, 0.8, ch.sumPlate / n));
-    ch.supply.setCurrentSource (ch.iB, -juce::jlimit (0.0, 0.15, ch.sumScreen / n));
+    ch.lastIA = juce::jlimit (0.0, 0.8, ch.sumPlate / n);
+    ch.lastIB = juce::jlimit (0.0, 0.15, ch.sumScreen / n);
+    if (reducedOrder)
+    {
+        // TMP E03.1 crude test: TWX_TMP_BMLOAD="idleA,idleB,kA,kB" = idle + k * drive envelope (A per V)
+        static double v[4] = { 0.0, 0.0, 0.0, 0.0 };
+        static const bool parsed = [] { if (const char* e = std::getenv ("TWX_TMP_BMLOAD")) std::sscanf (e, "%lf,%lf,%lf,%lf", &v[0], &v[1], &v[2], &v[3]); return true; }();
+        juce::ignoreUnused (parsed);
+        ch.lastIA = v[0] + v[2] * ch.bmEnvelope;
+        ch.lastIB = v[1] + v[3] * ch.bmEnvelope;
+    }
+    ch.supply.setCurrentSource (ch.iA, -ch.lastIA);
+    ch.supply.setCurrentSource (ch.iB, -ch.lastIB);
     ch.supply.solveSample();
     ch.sumPlate = ch.sumScreen = 0.0;
     ch.sumCount = 0;
@@ -594,18 +607,36 @@ double BassmanStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double
     const double feel = juce::jlimit (0.0, 1.0, lastKnobs.tubeFeel);
     ch.bmRail = railPlatesNominal - feel * (railPlatesNominal - sagRailLookup (ch.bmEnvelope));
 
-    const double k = ch.bmRail * bmYmax / bmGain0;
+    // TMP E03.1 fit hook: TWX_TMP_BMSTATIC="clampV,gain0,ymax,trim"
+    static const std::array<double, 4> tmpStatic = []
+    {
+        std::array<double, 4> v { bmGridClampV, bmGain0, bmYmax, bmLevelTrim };
+        if (const char* e = std::getenv ("TWX_TMP_BMSTATIC"))
+            std::sscanf (e, "%lf,%lf,%lf,%lf", &v[0], &v[1], &v[2], &v[3]);
+        return v;
+    }();
+    const double clampV = tmpStatic[0], gain0 = tmpStatic[1], ymax = tmpStatic[2], levelTrim = tmpStatic[3];
+    const double k = ch.bmRail * ymax / gain0;
     // The LTP input grid clamps the delivered signal once it pulls the grid into conduction -- in the
     // full netlist that load lives inside the power block; the reduced model has only the linear tone
     // stack there, so the clamp is folded into the drive law itself (soft limit at the conduction
     // threshold, matching where the reference starts to compress).
-    const double xOver = toneVoltage / bmGridClampV;
-    const double clamped = toneVoltage / std::sqrt (1.0 + xOver * xOver);
+    const double grid = ch.piBlock.process (toneVoltage);
+    const double xOver = grid / clampV;
+    const double clampedRaw = grid / std::sqrt (1.0 + xOver * xOver);
+    // TMP E03.1: the PI -> power-grid coupling (TWX_TMP_PIHP = ms; 0 = off) keeps the blocked grid's DC out of the knee
+    static const double tmpHpMs = std::getenv ("TWX_TMP_PIHP") ? std::atof (std::getenv ("TWX_TMP_PIHP")) : 0.0;
+    double clamped = clampedRaw;
+    if (tmpHpMs > 0.0)
+    {
+        ch.bmPiHpState += (1.0 - std::exp (-1.0 / (0.001 * tmpHpMs * juce::jmax (1.0, sampleRate)))) * (clampedRaw - ch.bmPiHpState);
+        clamped = clampedRaw - ch.bmPiHpState;
+    }
     // Signed odd saturator f(x) = copysign(knee(|x|/k), x), evaluated about the bias offset and referenced
     // back: (f(drive) - f(asym)) * rail -- the canonical recipe (the PR #41 form). With this amp's fitted
     // tanh knee, f(x) = bmYmax * tanh(x/k), so at Bias = noon the stage is identical to the previous
     // dcShift form and the published calibration carries over unchanged.
-    const auto knee = [] (double u) { return bmYmax * std::tanh (u); };
+    const auto knee = [ymax] (double u) { return ymax * std::tanh (u); };
     const auto f = [&] (double x) { return std::copysign (knee (std::abs (x) / juce::jmax (1.0e-9, k)), x); };
     // Bias folds into the operating-point offset: noon reproduces the fitted push-pull asymmetry bmAsym
     // (the half-cycle toward grid conduction clips earlier than the cutoff half, so even harmonics grow
@@ -624,7 +655,7 @@ double BassmanStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double
     // stage lacks (the canonical recipe's presence fold). Normalised so the shipped default (0.3)
     // reproduces the calibrated bmShelfHfGain exactly.
     const double presenceScale = (0.4 + 1.2 * juce::jlimit (0.0, 1.0, lastKnobs.presence)) / 0.76;
-    ch.bmOutput = bmLevelTrim * ch.bmTail.process (ch.bmToneState + bmShelfHfGain * presenceScale * (rawAc - ch.bmToneState));
+    ch.bmOutput = levelTrim * ch.bmTail.process (ch.bmToneState + bmShelfHfGain * presenceScale * (rawAc - ch.bmToneState));
     return ch.bmOutput;
 }
 
@@ -816,6 +847,13 @@ void BassmanStyleAmplifierProcessor::prepare (double newSampleRate, int, int)
         ch.cfDriveLp = 0.0;
         ch.cfDriveDc = 0.0;
         ch.bmDcState = 0.0;
+        ch.bmPiHpState = 0.0;
+        {
+            // TMP E03.1 fit hook: TWX_TMP_BLOCK="vth,chargeMs,dischargeMs"
+            if (const char* e = std::getenv ("TWX_TMP_BLOCK"))
+                std::sscanf (e, "%lf,%lf,%lf", &ch.piBlock.thresholdVolts, &ch.piBlock.chargeMs, &ch.piBlock.dischargeMs);
+            ch.piBlock.prepare (newSampleRate);
+        }
     }
 
     controlCounter = 0;
