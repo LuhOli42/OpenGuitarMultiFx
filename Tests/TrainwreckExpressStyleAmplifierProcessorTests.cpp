@@ -101,6 +101,41 @@ public:
             }
         }
 
+        if (juce::SystemStats::getEnvironmentVariable ("TWX_FREQRESP", {}).isNotEmpty())
+        {
+            // Small-signal speaker-volt response, full netlist vs reducedOrder, across Presence (fitting the reduced
+            // path's feedback-loop presence shelf). Logs only.
+            beginTest ("presence frequency response (dev only)");
+            const double twoPi = 2.0 * juce::MathConstants<double>::pi;
+            for (float pres : { 0.0f, 0.5f, 1.0f })
+                for (double hz : { 60.0, 120.0, 250.0, 500.0, 1000.0, 2000.0, 3000.0, 4500.0, 6000.0, 8000.0 })
+                {
+                    double g[2] = {};
+                    for (int red = 0; red < 2; ++red)
+                    {
+                        Amp::reducedOrder = red == 1;
+                        Amp amp;
+                        setParam (amp, juce::String (px) + "volume", 0.8f);
+                        setParam (amp, juce::String (px) + "presence", pres);
+                        amp.prepare (sr, 128, 1);
+                        juce::AudioBuffer<float> one (1, 1);
+                        const long long total = (long long) (0.6 * sr), from = (long long) (0.4 * sr);
+                        double sumSq = 0.0;
+                        for (long long n = 0; n < total; ++n)
+                        {
+                            one.setSample (0, 0, (float) (0.002 * std::sin (twoPi * hz * (double) n / sr)));
+                            amp.process (one);
+                            if (n >= from)
+                                sumSq += juce::square (amp.debugVoltage (P::speaker));
+                        }
+                        g[red] = 10.0 * std::log10 (sumSq / (double) (total - from) + 1.0e-30);
+                    }
+                    Amp::reducedOrder = false;
+                    logMessage ("freqresp pres=" + juce::String (pres, 1) + " hz=" + juce::String (hz, 0)
+                                + " full=" + juce::String (g[0], 2) + " red=" + juce::String (g[1], 2));
+                }
+        }
+
         beginTest ("the model converges to a sane DC operating point");
         {
             Amp amp;
@@ -131,7 +166,7 @@ public:
             expect (std::abs (amp.plateCurrentA() - amp.plateCurrentB()) < 0.002, "matched pair at idle");
         }
 
-        beginTest ("silence stays silent: no self-oscillation (no global NFB, but the power stage must still be stable)");
+        beginTest ("silence stays silent: no self-oscillation (the NFB loop and the power stage must be stable)");
         {
             Amp amp;
             amp.prepare (sr, 512, 1);

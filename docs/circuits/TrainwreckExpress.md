@@ -21,21 +21,23 @@ in details.
 
 ## What the Express actually is (relevant to the model)
 
-- **Preamp: three cascaded 12AX7 triode stages, one Volume knob.** V1B (100k plate, 1k5 cathode, 22 uF bypass) -> .022 ->
-  the 1M audio **Volume** -> V1A (100k plate, 2k7 cathode) -> .022 -> V2A (100k plate, ~10k cathode, unbypassed: a "cold"
-  clipping stage; ~257 V on its plate in the field readings is consistent with ~0.3 mA through 100k from a ~285 V node). There is no master volume, no
-  gain knob separate from Volume, no channel switching.
-- **Anode-driven tone stack.** The treble / bass / middle network hangs straight off V2A's plate -- no cathode follower --
-  with a 500 pF treble cap, ~100k slope resistor and .022 bass / mid caps (Marshall TMB topology, Trainwreck values). Some
-  revisions show 250k pots, others 1M bass.
+- **Preamp: three cascaded 12AX7 triode stages, one Volume knob, tone stack first.** Every Express drawing in the Amp Garage
+  set (A0, A1, A1a, A1b, A2, A3, A4, A6, A7) has the same order: V1 (100k plate, 1k5 + 22 uF) -> **anode-driven tone stack**
+  straight off its plate (no cathode follower; 500 pF treble cap, 100k slope, .022 bass / mid caps, Marshall TMB topology)
+  -> the 1MA **Volume** on the treble wiper -> 820R -> V2 (100k plate, 2k7 + 22 uF or 220 uF) -> **.001 uF into a 56k-150k
+  grid leak** -> V3 (100k plate, 10k cathode unbypassed: the "cold" clipping stage) -> 0.1 uF into the PI. The .001 uF
+  coupling is a ~2.8 kHz high-pass into 56k: it strips most of the bass before the cold stage, which is why the amp stays
+  tight instead of flubbing. There is no master volume, no gain knob separate from Volume, no channel switching.
 - **Long-tailed-pair phase inverter** (third 12AX7): 82k / 100k plates, a small bias resistor over a ~22k tail (values vary by
   variant; estimated in the model).
 - **Two EL34s**, .022 couplings, 220k grid leaks into a **fixed (negative) bias supply** with a bias trimmer -- Fischer's
   "-30 volts on Pin 5", adjustable inside the chassis.
 - **~5k plate-to-plate output transformer**, 8 / 16 ohm taps.
-- **No global negative feedback.** Nothing returns from the secondary to the PI. The "Presence" knob therefore cannot be the
-  usual NFB-shelf; the drawings show a small cap/pot network in the output stage (see "Controls"). Robinette and builders
-  stress that a no-NFB EL34 stage is harsh without a conjunctive (Zobel-style) R-C across the primary/secondary.
+- **Global negative feedback, Marshall-style Presence.** Every Express drawing returns a resistor from the 16 ohm tap to the
+  PI's feedback node: 100k on A1 / A1a / A1b / A2 / A4 / A7, 47k on A0 / A3. The PI's tail resistor and its second grid's
+  0.1 uF return to that node, and the 5k Presence pot holds it near ground with 0.1 uF from its wiper to ground: Presence up
+  shunts the top end out of the feedback, so the loop opens there. (The no-NFB, conjunctive-filter amps in the same set are
+  the EL84 *Blues Express* derivatives A5h / A8a / A9h / A9k, not the Express.)
 - Solid-state rectified supply, first filter in the 80 uF region, a 1k dropper to the screens and kilohm-class droppers down to
   the PI / preamp nodes (395 / 380 / 295 / 282 / 267 V on the drawings).
 
@@ -51,13 +53,19 @@ documented Express (fixed bias, adjustable on page 2). A cathode-biased variant 
 
 Three NodalCircuit blocks per channel, same structure as the AC15 / Super Lead models:
 
-1. **preamp** (`pre`): input 68k stopper + 1M leak, V1B, Volume (1M audio, `pots::audio`), V1A (2k7 with an estimated
-   0.68 uF partial bypass), V2A (10k unbypassed), the anode-driven stack (500 pF / 100k / .022 / .022, 250k audio treble,
-   250k lin bass, 25k lin middle) loaded by the PI's 1M grid leak.
-2. **power** (`power`): 0.1 uF into the LTP (1M leaks to the tail tap, the other grid AC-grounded through 0.1 uF), the
-   Presence network, .022 couplings, 220k leaks into the bias node (15k from the bias source, 10 uF), 1k5 grid stoppers, two
+The values follow the Amp Garage set's **Version A1** ("Version One from The Mystery Man", a trace of a real amp), the
+variant that agrees with the most other drawings on each value (.001 uF / 56k into V3, 22 uF on V2, 100k NFB, 22k tail,
+.022 output couplings, mid pot as a variable resistor).
+
+1. **preamp** (`pre`): 1M input leak straight onto V1's grid (no stopper on the A-series drawings), V1 (1k5 + 22 uF), the
+   anode-driven stack (500 pF / 100k / .022 / .022, 250k audio treble, 250k lin bass, 25k lin middle), Volume (1M audio,
+   `pots::audio`) on the treble wiper, 820R, V2 (2k7 + 22 uF), .001 uF into 56k, V3 (10k unbypassed), and V3's AC load
+   (0.1 uF into the PI's 1M leak).
+2. **power** (`power`): 0.1 uF into the LTP (1M leaks to the tail tap, 22k tail and the second grid's 0.1 uF to the feedback
+   node), .022 couplings, 220k leaks into the bias node (15k from the bias source, 10 uF), 1k5 grid stoppers, two
    individual EL34 pentodes (own grid / plate each, a real push-pull pair), coupled-inductor output transformer (centre tap on
-   the plate rail, 16 ohm secondary), winding capacitance / loss network, and the project's speaker model.
+   the plate rail, 16 ohm secondary), winding capacitance / loss network, the project's speaker model, and the NFB leg
+   (100k from the 16 ohm tap, 5k Presence with 0.1 uF wiper-to-ground, 1.5 nF stray pole as on the Super Lead).
 3. **supply** (`supply`): diode + winding resistance, reservoir, 1k to the screen node; the PI and preamp rails follow the
    screen node through first-order RC lags (the dropper / filter chain). Plate and screen currents are fed back every 8 samples.
 
@@ -75,7 +83,7 @@ Three NodalCircuit blocks per channel, same structure as the AC15 / Super Lead m
 |---|---|---|
 | Volume | 1M audio pot between V1B and V1A | same (documented) |
 | Treble / Middle / Bass | anode-driven TMB stack | same topology; values from the drawings, pot sizes per revision vary |
-| Presence | small cap/pot network in the output stage (no NFB loop exists) | **estimated**: variable R (0.3k-60k) + 10 nF across the OT primary: knob down shunts the top octave off the primary (a conjunctive-filter-style cut), knob up removes it |
+| Presence | 5k pot in the NFB leg, 0.1 uF wiper to ground | same (documented; linear taper assumed) |
 | Power Drive (page 2) | -- | synthetic master ahead of the PI (project convention; 1 = the real amp) |
 | Bias (page 2) | internal bias adjuster | -47 .. -35 V grid, noon = -41 V on the fitted EL34 set, ~40 mA idle (Fischer sets a real Express to -30 V; see "Tubes") |
 | Tube Feel (page 2) | -- | supply series resistance, 1 = the real amp |
@@ -84,9 +92,9 @@ Three NodalCircuit blocks per channel, same structure as the AC15 / Super Lead m
 
 ## Honest simplifications (documented, not hidden)
 
-- **Component values are a composite** of the drawing variants; where they disagree the field readings' operating point won. Estimated (not legible / not consistent on the drawings): V1A's partial bypass (0.68 uF), the exact
-  slope resistor (100k), pot sizes, the Presence network values, the OT inductance (6 H per half), the 40 uF lumped screen /
-  downstream filter, the 6 mA preamp + PI current.
+- **Component values follow drawing A1** (see "What is modelled"); the other variants differ in the V3 grid leak (56k-150k),
+  V2's bypass (22 / 220 uF), the NFB resistor (47k / 100k) and the tail (10k / 22k). Estimated: the OT inductance (6 H per
+  half), the 40 uF lumped screen / downstream filter, the 6 mA preamp + PI current, the Presence pot's taper.
 - The bright cap(s) some revisions show on the Volume pot are not modelled.
 - Screen voltages are a solved supply node, not a per-tube resistor network (both screens share the 1k dropper's node).
 - The PI / preamp rails are first-order lags of the screen node rather than solved RC sections (their currents are tiny).
@@ -94,8 +102,8 @@ Three NodalCircuit blocks per channel, same structure as the AC15 / Super Lead m
 
 ## Stability
 
-- There is no global feedback loop, so the SVT-style "wrong secondary sense = positive feedback" failure cannot occur; the
-  secondary's winding sense only sets absolute output polarity.
+- The NFB loop uses the Super Lead's winding sense (same PI side, same coupled-inductor signs). Checked negative: opening the
+  loop (feedback resistor 1e12) raises the small-signal output by 12.5 dB and the distortion with it.
 - The bias node is a 10 uF-bypassed node behind 15k (the grid-bias bypass requirement), the PI's second grid is AC-grounded
   through 0.1 uF, and every block calls `NodalCircuit::prepare()` after the netlist and initial guesses are complete.
 - Unit test: 1.5 s of zero input after a 1.5 s warm-up must give AC RMS < 0.01 with zero solver failures;
@@ -108,3 +116,35 @@ Three NodalCircuit blocks per channel, same structure as the AC15 / Super Lead m
 - Volume / Treble / Bass / Presence each move the output in the expected direction; Bias moves idle current.
 - RenderFx over `Tests/fixtures/di/guitar-di.wav` and `bass-di.wav`: output spectrum must keep fundamentals, mids and top
   bands (no rumble-only or silent output).
+
+## Revision 2026-12-23 (E03: topology rebuilt from the drawings)
+
+Until this revision the Express netlist had the stack after the third stage, no .001 uF coupling, a 0.68 uF "partial"
+bypass on V2, no global NFB, and an estimated primary-shunt Presence. Rebuilt from the Amp Garage drawings (all thirteen pages
+read; the Express variants agree on the order and on the NFB). The Concorde branch, which already had the stack-first order,
+is unchanged.
+
+Full netlist, THD of a ~111 Hz sine at the speaker (`AMP_SWEEP=1 AMP_SWEEP_SINES=1 AMP_VOLUME=v`, input volts peak):
+
+| Volume | 0.05 V | 0.2 V | 0.6 V |
+|---|---|---|---|
+| 0.1 before / after | 15.3 % / 0.36 % | -- / 1.46 % | -- / 5.3 % |
+| 0.2 before / after | 26.0 % / 0.16 % | 34.5 % / 0.83 % | 35.3 % / 10.9 % |
+| 0.5 before / after | 34.6 % / 1.47 % | 35.4 % / 22.5 % | 34.7 % / 36.4 % |
+
+Before, the amp was already saturated at Volume 0.02 (the output rose 66 dB from Volume 0 to 0.02 and 7 dB more to 1.0);
+now it breaks up progressively with Volume and picking strength.
+
+Reduced path (`reducedOrder`, the app's default), refitted to the new reference:
+- Knee: TWX_POWERCAL sweep; N = 3, ymax 0.110, small-signal gain 13 (16.3 measured at 100 Hz; the extra 70 Hz cone resonance
+  below adds the rest at the test tones), trim 1.13. N = 1 fitted the peak-vs-peak curve best but distorted 10x too early
+  (1.6 % vs 0.16 % at Volume 0.2 / 0.05 V).
+- NFB tone: TWX_FREQRESP (dev test) measures the small-signal speaker response at Presence 0 / 0.5 / 1. Fitted: x2.3 above
+  1.8 kHz (30 % of it, in dB, on the drive ahead of the knee, 70 % on the output) and x(1 + 0.6 p) above 500 Hz on the
+  output; within ~1.3 dB from 60 Hz to 3 kHz (2.7 dB worst at Presence 1). The tail's 70 Hz / +3 dB cone resonance brings the
+  DI's bass band in.
+- AmpFullVsReducedConsistency: level 0.42 dB, band 1.29 dB (bounds 1.5 / 1.5).
+- **Known gap:** at heavy drive (Volume >= 0.5, >= 0.2 V) the netlist reaches 22-40 % THD while its output *drops* (blocking /
+  bias shift in the power stage); the static knee stays at 12-35 %. That is the dynamic power-stage behaviour E03.1 covers.
+
+Numerical only: no listening round, no hardware comparison, no NAM capture of a real Express.

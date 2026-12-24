@@ -598,11 +598,11 @@ void registerBuiltInEffects (EffectRegistry& registry)
     // its ~0.9 full-scale headroom instead of needing a >0 dB trim that would clip it.
     registry.registerType ("SVTStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<SVTStyleAmplifierProcessor> (Orders { 0, 0, 1 }), 0.59f); }, "Bass");
     // Trainwreck Express (docs/circuits/TrainwreckExpress.md) and the Trainwreck-descended Komet Concorde
-    // (docs/circuits/KometConcorde.md): three-12AX7 anode-driven preamps, LTP, 2x EL34, no global feedback. Full
+    // (docs/circuits/KometConcorde.md): three-12AX7 anode-driven preamps, LTP, 2x EL34; NFB on the Express only. Full
     // netlist; one reducedOrder flag on the shared base class serves both models (each has its own fitted constants).
     TrainwreckExpressStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("TrainwreckExpressStyleAmplifier");
-    registry.registerType ("TrainwreckExpressStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<TrainwreckExpressStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -18.75f); }, "Crunch");
+    registry.registerType ("TrainwreckExpressStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<TrainwreckExpressStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -16.85f); }, "Crunch");
     KometConcordeStyleAmplifierProcessor::reducedOrder = true;
     registry.markQualityDependent ("KometConcordeStyleAmplifier");
     registry.registerType ("KometConcordeStyleAmplifier", EffectRegistry::Category::amps, [] { return trimmedLimited (oversampled<KometConcordeStyleAmplifierProcessor> (Orders { 0, 1, 1 }), -20.31f); }, "Crunch");

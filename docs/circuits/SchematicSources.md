@@ -45,3 +45,7 @@ Found later as community work (2026-10-26):
   and emphasis come from it; the delay timing is still calibrated.
 - Carr Rambler: Bryce Amps' preamp trace (December 2011). The preamp, tone stack and reverb send are rebuilt to it;
   the power stage and tremolo stay estimated.
+- Trainwreck Express (2026-12-23): the Amp Garage drawing set `ampgarage.com/forum/files/wreckxpr.pdf` (13 pages,
+  downloadable without a login) has nine Express variants; every one puts the tone stack right after V1, a .001 uF /
+  56k-150k coupling ahead of the cold stage, and a 47k-100k NFB loop with a 5k Presence. The model is rebuilt to Version A1
+  (docs/circuits/TrainwreckExpress.md); the earlier netlist had the stack after V3 and no NFB.
