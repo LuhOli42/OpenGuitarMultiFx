@@ -381,11 +381,15 @@ void SignalGraph::runLane (int laneIndex, int numSamples)
 {
     auto& lane = lanes[(size_t) laneIndex];
     loadLaneInput (laneIndex, numSamples);
+    // The lane owns maxBlockSize storage, but processors must advance state
+    // only for samples in this callback. JUCE keeps <=31 channel pointers
+    // inline in this non-owning view, so it does not allocate here.
+    juce::AudioBuffer<float> laneView (lane.buffer.getArrayOfWritePointers(), lane.buffer.getNumChannels(), numSamples);
 
     if (! laneHasDeviceIo[(size_t) laneIndex])
     {
         for (auto* p : lane.processors)
-            p->processWithBypass (lane.buffer); // bypass is a crossfade now, not a skip -- see EffectProcessor
+            p->processWithBypass (laneView); // bypass is a crossfade now, not a skip -- see EffectProcessor
         return;
     }
 
@@ -415,7 +419,7 @@ void SignalGraph::runLane (int laneIndex, int numSamples)
         const bool reaches = p->usesDeviceIo();
         if (reaches)
             p->setDeviceIo (&io);
-        p->processWithBypass (lane.buffer);
+        p->processWithBypass (laneView);
         if (reaches)
             p->setDeviceIo (nullptr); // never left pointing at a graph that may be reclaimed
     }
@@ -883,11 +887,12 @@ void SignalGraph::processSend (juce::AudioBuffer<float>& buffer)
     const size_t workerEnd = pipeSendHead ? (size_t) pipeSplit : processors.size();
 
     loadLaneInput (pipeLane, numSamples);
+    juce::AudioBuffer<float> laneView (lane.buffer.getArrayOfWritePointers(), lane.buffer.getNumChannels(), numSamples);
 
     // Tail send: the dry part of the chain runs here first, with no delay. Head send: the synths see the clean input.
     if (! pipeSendHead)
         for (size_t i = 0; i < workerFirst; ++i)
-            processors[i]->processWithBypass (lane.buffer);
+            processors[i]->processWithBypass (laneView);
 
     // What the worker's blocks pass through untouched right now; the rest of their output is the wet part that arrives
     // two callbacks late: y = g*x + wet, so wet = y - g*x (with g read when the block was handed over).
@@ -950,7 +955,7 @@ void SignalGraph::processSend (juce::AudioBuffer<float>& buffer)
         for (int ch = 0; ch < channels; ++ch)
             lane.buffer.copyFrom (ch, 0, pipeLastOutput, ch, 0, numSamples);
         for (size_t i = workerEnd; i < processors.size(); ++i)
-            processors[i]->processWithBypass (lane.buffer);
+            processors[i]->processWithBypass (laneView);
         for (int ch = 0; ch < channels; ++ch)
             pipeLastOutput.copyFrom (ch, 0, lane.buffer, ch, 0, numSamples);
     }
@@ -972,6 +977,7 @@ void SignalGraph::processPipelined (juce::AudioBuffer<float>& buffer)
 
     // The live input must be read before `buffer` is overwritten with this callback's output.
     loadLaneInput (pipeLane, numSamples);
+    juce::AudioBuffer<float> laneView (lane.buffer.getArrayOfWritePointers(), lane.buffer.getNumChannels(), numSamples);
 
     // 1. Output: the block handed over two callbacks ago, if the worker finished it.
     if (pipeInFlight >= pipeDepth - 1)
@@ -1010,7 +1016,7 @@ void SignalGraph::processPipelined (juce::AudioBuffer<float>& buffer)
     for (int i = 0; i < split; ++i)
     {
         const auto start = juce::Time::getHighResolutionTicks();
-        processors[(size_t) i]->processWithBypass (lane.buffer);
+        processors[(size_t) i]->processWithBypass (laneView);
         const auto us = (float) (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) * 1.0e6);
         auto& cost = pipeProcessorCost[(size_t) i];
         cost.store (cost.load (std::memory_order_relaxed) * 0.97f + us * 0.03f, std::memory_order_relaxed);
