@@ -132,6 +132,14 @@ public:
 
     void prepare (double sampleRate, int maxBlockSize, int numChannels);
 
+    /** Prepared algorithmic latency of the audible output, excluding a
+        deliberately late parallel send. No query of concrete effect types. */
+    double getOutputLatencySamples() const noexcept
+    {
+        return outputLatencySamples + (isPipelineActive() ? pipelineLatencyBlocks * preparedBlockSize : 0);
+    }
+    double getLaneLatencySamples (int lane) const noexcept { return laneOutputLatency[(size_t) lane]; }
+
     /** PERFORMANCE MODE (control thread, before prepare()). When the graph is one serial lane (the common live rig:
         input -> chain -> output, no splits), its chain is cut in two: the first part runs on the audio thread, the
         second on a worker pinned to the other fast core, one block behind. Each part then has a whole block of time
@@ -274,6 +282,15 @@ private:
     std::array<std::array<RouteFilterState, maxOutputRoutesPerLane>, numLanes> outputFilterState {};
     std::array<juce::AudioBuffer<float>, numLanes> linkScratch;
     juce::AudioBuffer<float> outputScratch;
+    juce::AudioBuffer<float> outputAligned;
+    std::array<CompensationDelay, numLanes> directInputDelays;
+    std::array<std::array<CompensationDelay, numLanes>, numLanes> linkDelays {};
+    std::array<CompensationDelay, numLanes> outputDelays;
+    std::array<double, numLanes> laneOutputLatency {};
+    double outputLatencySamples = 0.0;
+    int preparedBlockSize = 0;
+    const juce::AudioBuffer<float>& alignedOutput (int lane, const juce::AudioBuffer<float>& src,
+                                                    int numSamples) noexcept;
     void addOutputRoute (juce::AudioBuffer<float>& device, const juce::AudioBuffer<float>& src,
                          int lane, int routeIndex, int numSamples) noexcept;
     juce::AudioBuffer<float> deviceInputSnapshot;

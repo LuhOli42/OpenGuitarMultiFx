@@ -2278,7 +2278,9 @@ private:
             if (stormMode)
                 ++stormSamples;    // independent: both counters can be true for one sample
             ok = newtonPortsFrom (u0, Wm, Km, curOut, 0)
-                 || restartOnConductingBranch (u0, Wm, Km, curOut)
+                 // The explicit deadline promises at most maxIterations + 10 + 20;
+                 // the 60-iteration branch restart belongs only to storm mode.
+                 || (deadlineIterations <= 0 && restartOnConductingBranch (u0, Wm, Km, curOut))
                  || newtonPortsFrom (u0, Wm, Km, curOut, 1)
                  || newtonPortsFrom (u0, Wm, Km, curOut, 2);
             if (ok)
@@ -2426,12 +2428,13 @@ private:
         double progressCheckpoint = 1.0e300;
         double maxStepThisSolve = 0.0; // this iteration's pre-limit Newton step, for the stall check above
 
-        // In storm mode the cap is also per-SAMPLE: a saturating op-amp flipping states re-runs this cascade
+        // Storm and explicit deadline caps are also per-SAMPLE: a saturating op-amp flipping states re-runs this cascade
         // once per solveSample attempt, so a per-call cap alone still allows ~4x the work. iterationsThisSample
         // is cumulative across every newtonPortsFrom call in the sample; hitting it stops this call like a
         // stall -- the next pass (or the deadline-stand below, for mode 0) handles what's left.
         for (int iter = 0; iter < hardIterationCeiling && ! converged
-             && (stormMode ? iterationsThisSample < stormSampleIterations : true); ++iter)
+             && (! stormMode || iterationsThisSample < stormSampleIterations)
+             && (deadlineIterations <= 0 || (long long) iterationsThisSample < (long long) deadlineIterations + 30); ++iter)
         {
             if (mode == 2 && iter >= 100 && (iter % 100) == 0)
             {

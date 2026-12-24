@@ -73,6 +73,7 @@ public:
     std::unique_ptr<juce::XmlElement> getState() const override { return inner->getState(); }
     void setState (const juce::XmlElement& s) override { inner->setState (s); }
     const char* getName() const override { return inner->getName(); }
+    double algorithmicLatencySamples() const noexcept override { return inner->algorithmicLatencySamples(); }
     juce::String getStatusText() const override { return inner->getStatusText(); }
     juce::Colour getAccentColour() const override { return inner->getAccentColour(); }
     void drawIcon (juce::Graphics& g, juce::Rectangle<float> b) const override { inner->drawIcon (g, b); }

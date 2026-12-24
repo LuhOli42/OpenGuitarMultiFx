@@ -2,6 +2,7 @@
 #include "SignalGraph.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace openguitarmultifx
@@ -90,6 +91,7 @@ void SignalGraph::addLaneConnection (int sourceLane, int targetLane, LaneLink li
 void SignalGraph::prepare (double sampleRate, int maxBlockSize, int numChannels)
 {
     preparedNumChannels = numChannels;
+    preparedBlockSize = maxBlockSize;
     deviceInputSnapshot.setSize (numChannels, maxBlockSize, false, true, true);
 
     bool anyFilter = false;
@@ -108,11 +110,6 @@ void SignalGraph::prepare (double sampleRate, int maxBlockSize, int numChannels)
                 anyFilter = true;
             }
     }
-    const int scratchSamples = anyFilter ? maxBlockSize : 0;
-    for (auto& scratch : linkScratch)
-        scratch.setSize (numChannels, scratchSamples, false, true, true);
-    outputScratch.setSize (numChannels, scratchSamples, false, true, true);
-
     for (auto& lane : lanes)
     {
         lane.buffer.setSize (numChannels, maxBlockSize, false, true, true);
@@ -163,6 +160,49 @@ void SignalGraph::prepare (double sampleRate, int maxBlockSize, int numChannels)
         if (count < numLanes - 1) // a lane can have at most numLanes-1 distinct sources; ignore dupes
             laneSources[(size_t) connection.second][(size_t) count++] = connection.first;
     }
+
+    // Align every merge before its processors run, then align the lanes that
+    // reach the device. All storage is sized here; the audio path only advances
+    // fixed rings. A filter's frequency-dependent phase is not a pure delay.
+    bool anyLinkDelay = false, anyOutputDelay = false;
+    for (int i = 0; i < numLanes; ++i)
+    {
+        double inputLatency = 0.0;
+        for (int s = 0; s < laneSourceCounts[(size_t) i]; ++s)
+            inputLatency = std::max (inputLatency, laneOutputLatency[(size_t) laneSources[(size_t) i][(size_t) s]]);
+
+        directInputDelays[(size_t) i].prepare (numChannels, lanes[(size_t) i].readsDeviceInput ? inputLatency : 0.0);
+        for (int s = 0; s < laneSourceCounts[(size_t) i]; ++s)
+        {
+            const int source = laneSources[(size_t) i][(size_t) s];
+            auto& delay = linkDelays[(size_t) source][(size_t) i];
+            delay.prepare (numChannels, inputLatency - laneOutputLatency[(size_t) source]);
+            anyLinkDelay = anyLinkDelay || delay.active();
+        }
+
+        laneOutputLatency[(size_t) i] = inputLatency;
+        for (auto* p : lanes[(size_t) i].processors)
+        {
+            const double latency = p->algorithmicLatencySamples();
+            if (std::isfinite (latency) && latency > 0.0)
+                laneOutputLatency[(size_t) i] += latency;
+        }
+    }
+    outputLatencySamples = 0.0;
+    for (int i = 0; i < numLanes; ++i)
+        if (lanes[(size_t) i].writesDeviceOutput)
+            outputLatencySamples = std::max (outputLatencySamples, laneOutputLatency[(size_t) i]);
+    for (int i = 0; i < numLanes; ++i)
+    {
+        auto& delay = outputDelays[(size_t) i];
+        delay.prepare (numChannels, lanes[(size_t) i].writesDeviceOutput
+                                       ? outputLatencySamples - laneOutputLatency[(size_t) i] : 0.0);
+        anyOutputDelay = anyOutputDelay || delay.active();
+    }
+    for (auto& scratch : linkScratch)
+        scratch.setSize (numChannels, (anyFilter || anyLinkDelay) ? maxBlockSize : 0, false, true, true);
+    outputScratch.setSize (numChannels, anyFilter ? maxBlockSize : 0, false, true, true);
+    outputAligned.setSize (numChannels, anyOutputDelay ? maxBlockSize : 0, false, true, true);
 
     std::array<bool, numLanes> isEndpoint {};
     for (auto& connection : connections)
@@ -341,11 +381,15 @@ void SignalGraph::runLane (int laneIndex, int numSamples)
 {
     auto& lane = lanes[(size_t) laneIndex];
     loadLaneInput (laneIndex, numSamples);
+    // The lane owns maxBlockSize storage, but processors must advance state
+    // only for samples in this callback. JUCE keeps <=31 channel pointers
+    // inline in this non-owning view, so it does not allocate here.
+    juce::AudioBuffer<float> laneView (lane.buffer.getArrayOfWritePointers(), lane.buffer.getNumChannels(), numSamples);
 
     if (! laneHasDeviceIo[(size_t) laneIndex])
     {
         for (auto* p : lane.processors)
-            p->processWithBypass (lane.buffer); // bypass is a crossfade now, not a skip -- see EffectProcessor
+            p->processWithBypass (laneView); // bypass is a crossfade now, not a skip -- see EffectProcessor
         return;
     }
 
@@ -375,7 +419,7 @@ void SignalGraph::runLane (int laneIndex, int numSamples)
         const bool reaches = p->usesDeviceIo();
         if (reaches)
             p->setDeviceIo (&io);
-        p->processWithBypass (lane.buffer);
+        p->processWithBypass (laneView);
         if (reaches)
             p->setDeviceIo (nullptr); // never left pointing at a graph that may be reclaimed
     }
@@ -413,6 +457,7 @@ void SignalGraph::loadLaneInput (int laneIndex, int numSamples)
         }
         else
             addClamped (lane.buffer, deviceInputSnapshot, numSamples);
+        directInputDelays[(size_t) laneIndex].processInPlace (lane.buffer, numSamples);
     }
 
     if (((pendingLineSends >> laneIndex) & 1u) != 0)
@@ -427,15 +472,18 @@ void SignalGraph::loadLaneInput (int laneIndex, int numSamples)
     {
         const int source = laneSources[(size_t) laneIndex][(size_t) s];
         const auto& link = links[(size_t) source][(size_t) laneIndex];
-        if (link == LaneLink {})
+        auto& delay = linkDelays[(size_t) source][(size_t) laneIndex];
+        if (link == LaneLink {} && ! delay.active())
             addClamped (lane.buffer, lanes[(size_t) source].buffer, numSamples); // the plain sum, bit-identical to before
-        else if (link.filter.active() && linkScratch[(size_t) laneIndex].getNumSamples() >= numSamples)
+        else if ((link.filter.active() || delay.active()) && linkScratch[(size_t) laneIndex].getNumSamples() >= numSamples)
         {
             auto& scratch = linkScratch[(size_t) laneIndex];
             const auto& from = lanes[(size_t) source].buffer;
             for (int ch = 0; ch < juce::jmin (scratch.getNumChannels(), from.getNumChannels()); ++ch)
                 scratch.copyFrom (ch, 0, from, ch, 0, numSamples);
-            linkFilterState[(size_t) source][(size_t) laneIndex].process (scratch, numSamples);
+            delay.processInPlace (scratch, numSamples);
+            if (link.filter.active())
+                linkFilterState[(size_t) source][(size_t) laneIndex].process (scratch, numSamples);
             link.addInto (lane.buffer, scratch, numSamples);
         }
         else
@@ -683,6 +731,18 @@ void SignalGraph::addOutputRoute (juce::AudioBuffer<float>& device, const juce::
     route.addInto (device, view, numSamples);
 }
 
+const juce::AudioBuffer<float>& SignalGraph::alignedOutput (int lane, const juce::AudioBuffer<float>& src,
+                                                             int numSamples) noexcept
+{
+    auto& delay = outputDelays[(size_t) lane];
+    if (! delay.active() || outputAligned.getNumSamples() < numSamples)
+        return src;
+    for (int ch = 0; ch < juce::jmin (outputAligned.getNumChannels(), src.getNumChannels()); ++ch)
+        outputAligned.copyFrom (ch, 0, src, ch, 0, numSamples);
+    delay.processInPlace (outputAligned, numSamples);
+    return outputAligned;
+}
+
 void SignalGraph::writeDeviceOutput (juce::AudioBuffer<float>& buffer, int numSamples,
                                      const juce::AudioBuffer<float>* pipelined) noexcept
 {
@@ -702,10 +762,11 @@ void SignalGraph::writeDeviceOutput (juce::AudioBuffer<float>& buffer, int numSa
             if (! lane.writesDeviceOutput || (pipelined != nullptr && i != pipeLane))
                 continue;
             const auto& src = pipelined != nullptr ? *pipelined : lane.buffer;
+            const auto& aligned = pipelined != nullptr ? src : alignedOutput (i, src, numSamples);
             if (lane.numOutputRoutes == 0)
-                OutputRoute {}.addInto (buffer, src, numSamples);
+                OutputRoute {}.addInto (buffer, aligned, numSamples);
             for (int r = 0; r < lane.numOutputRoutes; ++r)
-                addOutputRoute (buffer, src, i, r, numSamples);
+                addOutputRoute (buffer, aligned, i, r, numSamples);
         }
         if (anyDeviceIo)
             addDeviceSends (buffer, numSamples);
@@ -721,7 +782,7 @@ void SignalGraph::writeDeviceOutput (juce::AudioBuffer<float>& buffer, int numSa
     else
         for (int i = 0; i < numLanes; ++i)
             if (lanes[(size_t) i].writesDeviceOutput)
-                addClamped (deviceInputSnapshot, lanes[(size_t) i].buffer, numSamples);
+                addClamped (deviceInputSnapshot, alignedOutput (i, lanes[(size_t) i].buffer, numSamples), numSamples);
 
     spreadInto (buffer, deviceInputSnapshot, numSamples);
 }
@@ -826,11 +887,12 @@ void SignalGraph::processSend (juce::AudioBuffer<float>& buffer)
     const size_t workerEnd = pipeSendHead ? (size_t) pipeSplit : processors.size();
 
     loadLaneInput (pipeLane, numSamples);
+    juce::AudioBuffer<float> laneView (lane.buffer.getArrayOfWritePointers(), lane.buffer.getNumChannels(), numSamples);
 
     // Tail send: the dry part of the chain runs here first, with no delay. Head send: the synths see the clean input.
     if (! pipeSendHead)
         for (size_t i = 0; i < workerFirst; ++i)
-            processors[i]->processWithBypass (lane.buffer);
+            processors[i]->processWithBypass (laneView);
 
     // What the worker's blocks pass through untouched right now; the rest of their output is the wet part that arrives
     // two callbacks late: y = g*x + wet, so wet = y - g*x (with g read when the block was handed over).
@@ -893,7 +955,7 @@ void SignalGraph::processSend (juce::AudioBuffer<float>& buffer)
         for (int ch = 0; ch < channels; ++ch)
             lane.buffer.copyFrom (ch, 0, pipeLastOutput, ch, 0, numSamples);
         for (size_t i = workerEnd; i < processors.size(); ++i)
-            processors[i]->processWithBypass (lane.buffer);
+            processors[i]->processWithBypass (laneView);
         for (int ch = 0; ch < channels; ++ch)
             pipeLastOutput.copyFrom (ch, 0, lane.buffer, ch, 0, numSamples);
     }
@@ -915,6 +977,7 @@ void SignalGraph::processPipelined (juce::AudioBuffer<float>& buffer)
 
     // The live input must be read before `buffer` is overwritten with this callback's output.
     loadLaneInput (pipeLane, numSamples);
+    juce::AudioBuffer<float> laneView (lane.buffer.getArrayOfWritePointers(), lane.buffer.getNumChannels(), numSamples);
 
     // 1. Output: the block handed over two callbacks ago, if the worker finished it.
     if (pipeInFlight >= pipeDepth - 1)
@@ -953,7 +1016,7 @@ void SignalGraph::processPipelined (juce::AudioBuffer<float>& buffer)
     for (int i = 0; i < split; ++i)
     {
         const auto start = juce::Time::getHighResolutionTicks();
-        processors[(size_t) i]->processWithBypass (lane.buffer);
+        processors[(size_t) i]->processWithBypass (laneView);
         const auto us = (float) (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) * 1.0e6);
         auto& cost = pipeProcessorCost[(size_t) i];
         cost.store (cost.load (std::memory_order_relaxed) * 0.97f + us * 0.03f, std::memory_order_relaxed);
@@ -981,7 +1044,17 @@ void SignalGraph::reset()
 {
     for (auto& lane : lanes)
         for (auto* p : lane.processors)
+        {
             p->reset();
+            p->resetBypassLatency();
+        }
+    for (auto& delay : directInputDelays)
+        delay.clear();
+    for (auto& row : linkDelays)
+        for (auto& delay : row)
+            delay.clear();
+    for (auto& delay : outputDelays)
+        delay.clear();
 }
 
 } // namespace openguitarmultifx

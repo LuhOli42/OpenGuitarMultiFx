@@ -1,4 +1,5 @@
 #include "Engine/SignalGraph.h"
+#include "Effects/DelayLine.h"
 
 #include <juce_core/juce_core.h>
 
@@ -30,6 +31,41 @@ namespace
 
         float gain;
         int prepareCalls = 0, processCalls = 0, resetCalls = 0;
+    };
+
+    class TestFixedDelayProcessor : public TestGainProcessor
+    {
+    public:
+        explicit TestFixedDelayProcessor (int samples) : TestGainProcessor (1.0f), latency (samples) {}
+
+        void prepare (double, int, int channels) override
+        {
+            history.setSize (channels, latency, false, true, true);
+            history.clear();
+            pos = 0;
+        }
+        void process (juce::AudioBuffer<float>& buffer) override
+        {
+            for (int i = 0; i < buffer.getNumSamples(); ++i)
+            {
+                for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+                {
+                    auto* line = history.getWritePointer (ch);
+                    auto* data = buffer.getWritePointer (ch);
+                    const float old = line[pos];
+                    line[pos] = data[i];
+                    data[i] = old;
+                }
+                if (++pos >= latency)
+                    pos = 0;
+            }
+        }
+        void reset() override { history.clear(); pos = 0; }
+        double algorithmicLatencySamples() const noexcept override { return (double) latency; }
+
+    private:
+        int latency, pos = 0;
+        juce::AudioBuffer<float> history;
     };
 
     /** Stand-in for a delay/reverb on the Wet-over-dry law: dry stays at unity, wet is added on top. */
@@ -108,6 +144,86 @@ public:
 
     void runTest() override
     {
+        beginTest ("fractional compensation delays an impulse across channels without moving the block boundary");
+        {
+            CompensationDelay delay;
+            delay.prepare (2, 1.5);
+            juce::AudioBuffer<float> buffer (2, 4);
+            buffer.clear();
+            buffer.setSample (0, 0, 1.0f);
+            buffer.setSample (1, 0, -1.0f);
+            delay.processInPlace (buffer, 4);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float sign = ch == 0 ? 1.0f : -1.0f;
+                expectWithinAbsoluteError (buffer.getSample (ch, 0), 0.0f, 1.0e-6f);
+                expectWithinAbsoluteError (buffer.getSample (ch, 1), 0.5f * sign, 1.0e-6f);
+                expectWithinAbsoluteError (buffer.getSample (ch, 2), 0.5f * sign, 1.0e-6f);
+            }
+        }
+
+        beginTest ("a delayed lane and a direct lane sum in phase at the device across unequal blocks");
+        {
+            TestFixedDelayProcessor late (5);
+            SignalGraph graph;
+            graph.setLaneProcessors (0, { &late });
+            graph.setLaneReadsDeviceInput (0, true);
+            graph.setLaneReadsDeviceInput (1, true);
+            graph.setLaneWritesDeviceOutput (0, true);
+            graph.setLaneWritesDeviceOutput (1, true);
+            graph.prepare (48000.0, 8, 1);
+            expectWithinAbsoluteError (graph.getOutputLatencySamples(), 5.0, 1.0e-6);
+
+            juce::AudioBuffer<float> first (1, 4), second (1, 7);
+            first.clear(); first.setSample (0, 0, 1.0f);
+            second.clear();
+            graph.process (first);
+            graph.process (second);
+            expectWithinAbsoluteError (first.getMagnitude (0, 4), 0.0f, 1.0e-6f);
+            expectWithinAbsoluteError (second.getSample (0, 1), 2.0f, 1.0e-6f);
+            for (int i = 0; i < 7; ++i)
+                if (i != 1)
+                    expectWithinAbsoluteError (second.getSample (0, i), 0.0f, 1.0e-6f);
+        }
+
+        beginTest ("a delayed source and direct input align before a downstream merge");
+        {
+            TestFixedDelayProcessor late (5);
+            SignalGraph graph;
+            graph.setLaneProcessors (0, { &late });
+            graph.setLaneReadsDeviceInput (0, true);
+            graph.addLaneConnection (0, 1);
+            graph.setLaneReadsDeviceInput (1, true);
+            graph.setLaneWritesDeviceOutput (1, true);
+            graph.prepare (48000.0, 8, 1);
+
+            juce::AudioBuffer<float> first (1, 4), second (1, 7);
+            first.clear(); first.setSample (0, 0, 1.0f);
+            second.clear();
+            graph.process (first);
+            graph.process (second);
+            expectWithinAbsoluteError (first.getMagnitude (0, 4), 0.0f, 1.0e-6f);
+            expectWithinAbsoluteError (second.getSample (0, 1), 2.0f, 1.0e-6f);
+        }
+
+        beginTest ("a bypassed effect keeps its reported latency");
+        {
+            TestFixedDelayProcessor delayed (5);
+            delayed.setBypassed (true);
+            SignalGraph graph;
+            graph.setLaneProcessors (0, { &delayed });
+            graph.setLaneReadsDeviceInput (0, true);
+            graph.setLaneWritesDeviceOutput (0, true);
+            graph.prepare (48000.0, 8, 1);
+            juce::AudioBuffer<float> first (1, 4), second (1, 7);
+            first.clear(); first.setSample (0, 0, 1.0f);
+            second.clear();
+            graph.process (first);
+            graph.process (second);
+            expectWithinAbsoluteError (first.getMagnitude (0, 4), 0.0f, 1.0e-6f);
+            expectWithinAbsoluteError (second.getSample (0, 1), 1.0f, 1.0e-6f);
+        }
+
         beginTest ("a single lane, reading input and writing output, runs its processors in series");
         {
             TestGainProcessor a (0.5f), b (0.5f);
