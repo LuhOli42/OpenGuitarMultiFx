@@ -258,8 +258,9 @@ public:
         output came out a quarter of a cycle late (measured: 560 us at 440 Hz). A real op-amp's internal node is limited
         by its own output stage; the two diodes limit it to ~0.6 V beyond the rails. Cost: two Newton ports.
 
-        Not modelled: slew rate (0.5 V/us of a 741, 13 V/us of a TL072 -- ten volts per sample at 48 kHz; the LM308 of
-        a RAT, at 0.3 V/us, is the one where it starts to matter), input-pair limiting, offset. */
+        Slew rate is opt-in (OpAmpMacro::slewVoltsPerUs): 0.5 V/us of a 741 or 13 V/us of a TL072 rarely binds, the
+        LM308 of a RAT at 0.3 V/us does (measured on the netlist 2026-12-24: 0.78 V/us at its output on a 3 kHz, 1 V
+        input). Not modelled: offset drift, input-pair distortion below the slew limit. */
     struct OpAmpMacro
     {
         double dcGain = 2.0e5;      // open-loop gain at DC
@@ -268,15 +269,40 @@ public:
         double lowRail = 1.5, highRail = 7.5; // output swing (V): ~1.5 V short of each rail of a 9 V supply
         double commonMode = 0.0;    // (1+cm) V+ - (1-cm) V- (see addFiniteGainOpAmp)
         double offset = 0.0;        // input-referred offset (V): out = gain * (V+ - V- - offset)
+        double slewVoltsPerUs = 0.0; // 0 = not modelled; > 0: the integrator's charging current is limited (see below)
     };
 
     void addOpAmpMacro (Node inPlus, Node inMinus, Node out, const OpAmpMacro& m)
     {
         const Node amp = addNode(), px = addNode(), ob = addNode(), hi = addNode(), lo = addNode();
         const double pole = m.gainBandwidth / m.dcGain;
-        addFiniteGainOpAmp (inPlus, inMinus, amp, m.dcGain, m.offset, m.commonMode);
+        const double cInt = 1.0 / (2.0 * 3.14159265358979323846 * 1.0e6 * pole);
+        if (m.slewVoltsPerUs > 0.0)
+        {
+            // Slew rate: in the real part the input pair's tail current is all there is to charge the compensation
+            // cap, so the integrator's current saturates at SR * C however large the differential input gets -- the
+            // pair runs out of current once |V+ - V-| passes SR / (2 pi GBW) (48 mV for an LM308: ~2 Vt, a bare BJT
+            // pair). Here the differential input is clamped there before the open-loop gain: scaled x100 into two
+            // diodes to sources just under the scaled limit (the diodes' ~80 mV knee is then 1.6 % of it), then the
+            // rest of the gain. Below the limit nothing changes (the 1K into the clamp carries no current); an
+            // overdriven or rail-recovering stage charges the integrator at SR * C. Two Newton ports, all at a few
+            // volts (clamping the integrator's own 1M instead would put the ports ~14 kV off ground: Newton stalls).
+            constexpr double scale = 100.0, clampKnee = 0.62;
+            const double vdLimit = m.slewVoltsPerUs * 1.0e6 * 1.0e6 * cInt / m.dcGain; // drop across the 1M at slew / A0
+            const Node d0 = addNode(), d1 = addNode(), hiRef = addNode(), loRef = addNode();
+            slewMarks.push_back ({ amp, px, (int) diodes.size(), m.slewVoltsPerUs * 1.0e6 * cInt, 1.0e6 });
+            addFiniteGainOpAmp (inPlus, inMinus, d0, scale, m.offset, m.commonMode);
+            addResistor (d0, d1, 1.0e3);
+            addSource (hiRef, scale * vdLimit - clampKnee);
+            addSource (loRef, -(scale * vdLimit - clampKnee));
+            addDiode (d1, hiRef, 1.0e-12, 25.85e-3);
+            addDiode (loRef, d1, 1.0e-12, 25.85e-3);
+            addFiniteGainOpAmp (d1, ground, amp, m.dcGain / scale);
+        }
+        else
+            addFiniteGainOpAmp (inPlus, inMinus, amp, m.dcGain, m.offset, m.commonMode);
         addResistor (amp, px, 1.0e6);
-        addCapacitor (px, ground, 1.0 / (2.0 * 3.14159265358979323846 * 1.0e6 * pole));
+        addCapacitor (px, ground, cInt);
         addSource (hi, m.highRail);
         addSource (lo, m.lowRail);
         addDiode (px, hi, 1.0e-9, 25.85e-3);
@@ -910,6 +936,7 @@ public:
         struct Q { Node c, b, e; bool pnp; double iSat; double J[3][3]; EbersMollBJT model; double vb, ve, vc; bool onePort; };
         struct F { Node d, g, s; double dD, dS; bool onePort; };
         struct T { Node p, g, k; KorenTriode model; double vp, vg, vk; };
+        struct Slew { Node amp, px; int firstDiode; double maxCurrent, ohms; }; // an op-amp macro's slew limit (see addOpAmpMacro)
         int nodeCount = 0;
         std::vector<double> dc;          // DC voltage per node (index 0 = ground)
         std::vector<R> resistors;        // same order as addResistor handles
@@ -921,6 +948,7 @@ public:
         std::vector<Q> bjts;
         std::vector<F> jfets;
         std::vector<T> triodes;
+        std::vector<Slew> slews;
         bool supported = true;           // false: an element the compiler cannot express (tubes, coupled inductors)
         double theta = 0.5;              // the capacitor / inductor integration rule (setIntegrationTheta)
     };
@@ -970,6 +998,7 @@ public:
             d.jfets.push_back ({ j.d, j.g, j.s, dD, dS, j.assumedVds > 0.0 });
         }
         for (const auto& t : triodes) d.triodes.push_back ({ t.p, t.g, t.k, t.model, voltage (t.p), voltage (t.g), voltage (t.k) });
+        for (const auto& sm : slewMarks) d.slews.push_back ({ sm.amp, sm.px, sm.firstDiode, sm.maxCurrent, sm.ohms });
         if (! pentodes.empty())
             d.supported = false;
     }
@@ -1014,6 +1043,8 @@ private:
     std::vector<Cap> capacitors;
     std::vector<Src> sources;
     std::vector<Op> opAmps;
+    struct SlewMark { Node amp, px; int firstDiode; double maxCurrent, ohms; }; // addOpAmpMacro's slew clamp (two diodes from firstDiode)
+    std::vector<SlewMark> slewMarks;
     std::vector<RailDevice> railDevices;
     std::vector<Dio> diodes;
     struct BjtDynamics { int bjt; int capBe; double tauF, cje; };

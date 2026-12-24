@@ -412,14 +412,14 @@ void registerBuiltInEffects (EffectRegistry& registry)
     registry.markQualityDependent ("BluesBreakerStyleOverdrive");
     registry.registerType ("BluesBreakerStyleOverdrive", EffectRegistry::Category::overdriveBoost, [] { return trimmed (pickupLoaded (oversampledSlew<BluesBreakerStyleOverdriveProcessor> (Orders { 0, 0, 1 }, 13.0), 1000000.0), 8.89f); }, "Overdrive");
     registry.markQualityDependent ("RatStyleDistortion");
-    registry.registerType ("RatStyleDistortion", EffectRegistry::Category::distortion, [] { return trimmed (pickupLoaded (oversampledSlew<RatStyleDistortionProcessor> (Orders { 1, 2, 3 }, 0.3), 1000000.0), 1.17f); });
+    registry.registerType ("RatStyleDistortion", EffectRegistry::Category::distortion, [] { return trimmed (pickupLoaded (oversampled<RatStyleDistortionProcessor> (Orders { 1, 2, 3 }), 1000000.0), 1.17f); });
     // The RAT 2 and the Turbo RAT share the RAT's class (docs/circuits/RatStyleDistortion.md, "Versions"); trims are
     // set from PedalUnityLevelTests' printout.
     using RatModel = RatStyleDistortionProcessor::Model;
     registry.markQualityDependent ("RAT2StyleDistortion");
-    registry.registerType ("RAT2StyleDistortion", EffectRegistry::Category::distortion, [] { return trimmed (pickupLoaded (oversampledSlew<RatStyleDistortionProcessor> (Orders { 1, 2, 3 }, 0.3, RatModel::rat2), 1000000.0), 1.25f); });
+    registry.registerType ("RAT2StyleDistortion", EffectRegistry::Category::distortion, [] { return trimmed (pickupLoaded (oversampled<RatStyleDistortionProcessor> (Orders { 1, 2, 3 }, RatModel::rat2), 1000000.0), 1.25f); });
     registry.markQualityDependent ("TurboRatStyleDistortion");
-    registry.registerType ("TurboRatStyleDistortion", EffectRegistry::Category::distortion, [] { return trimmed (pickupLoaded (oversampledSlew<RatStyleDistortionProcessor> (Orders { 1, 1, 2 }, 0.17, RatModel::turbo), 1000000.0), -7.85f); });
+    registry.registerType ("TurboRatStyleDistortion", EffectRegistry::Category::distortion, [] { return trimmed (pickupLoaded (oversampled<RatStyleDistortionProcessor> (Orders { 1, 1, 2 }, RatModel::turbo), 1000000.0), -7.85f); });
     // Linear circuit (no clipping stage worth oversampling): a graphic equaliser from the manufacturer's diagram.
     registry.registerType ("GE7StyleEqualizer", EffectRegistry::Category::pitchFilter, [] { return trimmed (std::make_unique<GE7StyleEqualizerProcessor>(), -0.05f); }, "EQ"); // its own +0.05 dB at flat, trimmed to unity
     // Bass graphic, same gyrator topology retuned to the GEB-7's centres (docs/circuits/GEB7StyleEqualizer.md).

@@ -417,7 +417,8 @@ public:
             expectAccepted (pipelinetest::compare (make ([model] { return std::make_unique<RatStyleDistortionProcessor> (model); }),
                 { { { "rat_distortion", 0.2f }, { "rat_filter", 0.5f }, { "rat_volume", 0.5f } },
                   { { "rat_distortion", 0.95f }, { "rat_filter", 0.2f }, { "rat_volume", 0.5f } },
-                  { { "rat_distortion", 0.6f }, { "rat_filter", 0.8f }, { "rat_volume", 0.5f } } }, log));
+                  { { "rat_distortion", 0.6f }, { "rat_filter", 0.8f }, { "rat_volume", 0.5f } } }, log,
+                96000.0)); // the RAT's lowest real rate (the registry oversamples it 2x at least); 1x stays on the netlist
         }
 
         beginTest ("DS-1: compiled pipeline vs netlist (measured only: stays on the netlist)");

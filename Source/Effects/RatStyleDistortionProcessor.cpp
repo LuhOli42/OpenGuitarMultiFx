@@ -16,16 +16,16 @@ namespace
     constexpr double siNVt = 1.752 * 25.85e-3;
 
     // LM308 with the 30 pF compensation cap: open-loop gain 300 000, unity-gain ~1 MHz, output resistance ~100 ohm,
-    // swing ~1.5 V short of each rail. Its 0.3 V/us slew rate is NOT modelled (see the doc).
-    const NodalCircuit::OpAmpMacro lm308 { 3.0e5, 1.0e6, 100.0, 1.5, 7.5, 0.0, 0.0 };
+    // swing ~1.5 V short of each rail, 0.3 V/us slew rate (the 30 pF limits the input pair's charging current; the doc).
+    const NodalCircuit::OpAmpMacro lm308 { 3.0e5, 1.0e6, 100.0, 1.5, 7.5, 0.0, 0.0, 0.3 };
 
     // Red LED (the Guv'nor's / Nobels': ~1.75 V at 0.5 mA).
     constexpr double ledIs = 1.3e-19;
     constexpr double ledNVt = 1.9 * 25.85e-3;
 
     // OP07 (the Turbo RAT of the Effects Layouts bill of materials): 106 dB, 0.6 MHz gain-bandwidth, ~75 ohm out. A bipolar
-    // output stage stops ~2 V short of each rail of a 9 V supply. Its 0.3 V/us slew rate is not modelled, like the LM308's.
-    const NodalCircuit::OpAmpMacro op07 { 4.0e5, 0.6e6, 75.0, 2.0, 7.0, 0.0, 0.0 };
+    // output stage stops ~2 V short of each rail of a 9 V supply. 0.3 V/us slew rate (datasheet typical), like the LM308.
+    const NodalCircuit::OpAmpMacro op07 { 4.0e5, 0.6e6, 75.0, 2.0, 7.0, 0.0, 0.0, 0.3 };
 
     constexpr double filterPotMax = 100.0e3;     // "100k log" rheostat
     constexpr double volumePotMax = 100.0e3;     // "100k log"
@@ -191,7 +191,9 @@ void RatStyleDistortionProcessor::prepare (double newSampleRate, int, int)
     {
         dcOk = ch.c.prepare (newSampleRate) && dcOk;
         ch.fC.clear();
-        if (pipelineEngine)
+        // The registry always oversamples the RAT (2x at least): at a bare 48 kHz the LM308 slews ~6 V per sample and the
+        // compiled slew port loses its footing on 3 V bursts (measured 2026-12-24), so a 1x instance stays on the netlist.
+        if (pipelineEngine && newSampleRate >= 88200.0)
         {
             pipeline::CompileOptions railsFirstOpts;
             railsFirstOpts.integratorClamp = true; // op-amp macros recover from the rail like the netlist (docs/PerformancePipeline.md)
