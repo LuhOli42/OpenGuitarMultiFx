@@ -616,6 +616,118 @@ double BassmanStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double
         return v;
     }();
     const double clampV = tmpStatic[0], gain0 = tmpStatic[1], ymax = tmpStatic[2], levelTrim = tmpStatic[3];
+    // TMP E03.1 Wiener-Hammerstein split (TWX_TMP_WH="f1,dB1,Q1,f2,dB2,Q2"): two RBJ peaking filters after the
+    // shaper and their exact inverses (-dB) before it -- the small-signal response is unchanged, only the saturated
+    // shape moves (the netlist's speaker resonance survives saturation more than the tail alone gives).
+    struct Bq { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; };
+    static const std::array<Bq, 4> wh = [sr = sampleRate]
+    {
+        std::array<Bq, 4> q {};
+        double v[6] {};
+        if (const char* e = std::getenv ("TWX_TMP_WH"))
+            if (std::sscanf (e, "%lf,%lf,%lf,%lf,%lf,%lf", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) == 6)
+                for (int i = 0; i < 4; ++i)
+                {
+                    const double fc = v[(i % 2) * 3], db = (i < 2 ? -1.0 : 1.0) * v[(i % 2) * 3 + 1], qq = v[(i % 2) * 3 + 2];
+                    const double A = std::pow (10.0, db / 40.0), w = 2.0 * juce::MathConstants<double>::pi * fc / sr;
+                    const double al = std::sin (w) / (2.0 * qq), c = std::cos (w), a0 = 1.0 + al / A;
+                    q[(size_t) i] = { (1.0 + al * A) / a0, -2.0 * c / a0, (1.0 - al * A) / a0, -2.0 * c / a0, (1.0 - al / A) / a0 };
+                }
+        return q;
+    }();
+    static const bool whOn = std::getenv ("TWX_TMP_WH") != nullptr;
+    auto runBq = [&ch] (int i, double x)
+    {
+        const auto& q = wh[(size_t) i];
+        auto& z = ch.tmpWh[i];
+        const double y = q.b0 * x + z[0];
+        z[0] = q.b1 * x - q.a1 * y + z[1];
+        z[1] = q.b2 * x - q.a2 * y;
+        return y;
+    };
+    const double stageIn = whOn ? runBq (1, runBq (0, toneVoltage)) : toneVoltage;
+    ch.tmpStageIn = stageIn;
+
+    // TMP E03.1 pilot: TWX_TMP_LINEAR=g replaces the whole drive law + knee by raw = g * x (post-chain response probe);
+    // TWX_TMP_CHEB=file replaces it by an envelope-keyed Chebyshev waveshaper fitted to the full netlist's harmonic map.
+    struct ChebTable { int n = 0, order = 9; double att = 2.0, rel = 60.0; std::vector<double> a; std::vector<std::array<double, 33>> c; };
+    static const double tmpLinear = std::getenv ("TWX_TMP_LINEAR") ? std::atof (std::getenv ("TWX_TMP_LINEAR")) : 0.0;
+    static const ChebTable cheb = []
+    {
+        ChebTable t;
+        if (const char* path = std::getenv ("TWX_TMP_CHEB"))
+            if (FILE* f = std::fopen (path, "r"))
+            {
+                if (std::fscanf (f, "%lf %lf %d", &t.att, &t.rel, &t.order) == 3 && t.order >= 1 && t.order <= 32)
+                {
+                    double a; std::array<double, 33> c {};
+                    while (std::fscanf (f, "%lf", &a) == 1)
+                    {
+                        for (int k = 1; k <= t.order; ++k) if (std::fscanf (f, "%lf", &c[(size_t) k]) != 1) break;
+                        t.a.push_back (a); t.c.push_back (c);
+                    }
+                    t.n = (int) t.a.size();
+                }
+                std::fclose (f);
+            }
+        return t;
+    }();
+    double tmpRaw = 0.0;
+    bool tmpOverride = false;
+    if (tmpLinear > 0.0) { tmpRaw = tmpLinear * stageIn; tmpOverride = true; }
+    else if (cheb.n > 1)
+    {
+        const double ax = std::abs (stageIn);
+        // peak follower: instant up (u must span [-1, 1] on a steady tone), exponential release
+        // peak hold (cheb.att ms: longer than half a period of the lowest note) then exponential release
+        if (ax >= ch.tmpChebEnv) { ch.tmpChebEnv = ax; ch.tmpChebHold = (int) (0.001 * cheb.att * sampleRate); }
+        else if (ch.tmpChebHold > 0) --ch.tmpChebHold;
+        else ch.tmpChebEnv *= std::exp (-1.0 / (0.001 * cheb.rel * juce::jmax (1.0, sampleRate)));
+        const double env = juce::jmax (ch.tmpChebEnv, cheb.a[0]);
+        int j = 0;
+        while (j < cheb.n - 2 && env > cheb.a[(size_t) j + 1]) ++j;
+        const double w = juce::jlimit (0.0, 1.0, (env - cheb.a[(size_t) j]) / (cheb.a[(size_t) j + 1] - cheb.a[(size_t) j]));
+        const double u = juce::jlimit (-1.0, 1.0, stageIn / env);
+        double tPrev = 1.0, tCur = u, sum = 0.0; // T0, T1
+        for (int k = 1; k <= cheb.order; ++k)
+        {
+            if (k > 1) { const double tn = 2.0 * u * tCur - tPrev; tPrev = tCur; tCur = tn; }
+            const double ck = (1.0 - w) * cheb.c[(size_t) j][(size_t) k] + w * cheb.c[(size_t) j + 1][(size_t) k];
+            const double t0 = (k % 2 == 0) ? ((k / 2) % 2 == 0 ? 1.0 : -1.0) : 0.0; // T_k(0)
+            sum += ck * (tCur - t0);
+        }
+        // TMP E03.1 lagged compression (TWX_TMP_LAG="attMs,relMs,A1,dB1,A2,dB2,..."): the part of the netlist's
+        // compression that builds up over ~15 ms (grid/coupling-cap blocking). The table holds the steady state,
+        // so the correction is the steady amount minus the lagged one -- zero on a held note, a boost at the onset.
+        static const std::vector<double> lag = []
+        {
+            std::vector<double> v;
+            if (const char* e = std::getenv ("TWX_TMP_LAG"))
+                for (auto& t : juce::StringArray::fromTokens (e, ",", "")) v.push_back (t.getDoubleValue());
+            return v;
+        }();
+        if (lag.size() >= 6)
+        {
+            double dss = lag.back();
+            for (size_t i = 2; i + 3 < lag.size(); i += 2)
+                if (env <= lag[i + 2])
+                {
+                    const double ww = juce::jlimit (0.0, 1.0, (env - lag[i]) / (lag[i + 2] - lag[i]));
+                    dss = lag[i + 1] + ww * (lag[i + 3] - lag[i + 1]);
+                    break;
+                }
+            if (env <= lag[2]) dss = lag[3] * env / juce::jmax (1e-9, lag[2]);
+            const double tau = 0.001 * (dss > ch.tmpLagDb ? lag[0] : lag[1]) * sampleRate;
+            ch.tmpLagDb += (dss - ch.tmpLagDb) * (1.0 - std::exp (-1.0 / juce::jmax (1.0, tau)));
+            sum *= juce::Decibels::decibelsToGain (dss - ch.tmpLagDb);
+        }
+        tmpRaw = sum;
+        tmpOverride = true;
+    }
+    if (tmpOverride && whOn)
+    {
+        tmpRaw = runBq (3, runBq (2, tmpRaw));
+    }
     const double k = ch.bmRail * ymax / gain0;
     // The LTP input grid clamps the delivered signal once it pulls the grid into conduction -- in the
     // full netlist that load lives inside the power block; the reduced model has only the linear tone
@@ -643,7 +755,7 @@ double BassmanStyleAmplifierProcessor::behavioralPowerStage (Channel& ch, double
     // with drive -- the real amp's second-harmonic content at breakup); sweeping the knob moves the
     // operating point the way the full model's grid-bias source does.
     const double asym = (bmAsym + 0.3 * (juce::jlimit (0.0, 1.0, lastKnobs.bias) - 0.5)) * k;
-    const double raw = (f (clamped + asym) - f (asym)) * ch.bmRail;
+    const double raw = tmpOverride ? tmpRaw : (f (clamped + asym) - f (asym)) * ch.bmRail;
 
     // Asymmetric clip produces a net DC offset the output transformer cannot pass -- block it.
     const double dcCoeff = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * bmDcHz / juce::jmax (1.0, sampleRate));
@@ -752,6 +864,9 @@ void BassmanStyleAmplifierProcessor::prepare (double newSampleRate, int, int)
         bmVoicing.otHz = 20000.0;
         bmVoicing.presenceHz = 9500.0;
         bmVoicing.presenceDb = 4.5;
+        if (const char* e = std::getenv ("TWX_TMP_VOICE")) // TMP E03.1: resHz,resDb,resQ,presHz,presDb,presQ
+            std::sscanf (e, "%lf,%lf,%lf,%lf,%lf,%lf", &bmVoicing.resHz, &bmVoicing.resDb, &bmVoicing.resQ,
+                         &bmVoicing.presenceHz, &bmVoicing.presenceDb, &bmVoicing.presenceQ);
         ch.bmTail.setCabChoices (cabParam, cabAlts);
         ch.bmTail.prepare (sampleRate, bmVoicing, 1.0 / outputScale);
     }

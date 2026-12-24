@@ -91,6 +91,7 @@ public:
     enum class Probe { mixNode, brightPlate, gainStagePlate, followerOut, toneStackOut, phaseInverterGrid, phaseInverterPlateA, phaseInverterPlateB,
                        phaseInverterTail, powerPlateA, powerPlateB, powerGridA, speaker };
     double debugVoltage (Probe p) const noexcept;
+    double debugStageInput() const noexcept { return channels[0].tmpStageIn; } // TMP E03.1
     double getSolveFailureRate() const noexcept
     {
         return sampleCount > 0 ? (double) failureCount / (double) sampleCount : 0.0;
@@ -160,6 +161,7 @@ private:
 
         // reducedOrder only: behavioural power stage state (see behavioralPowerStage())
         double bmRail = 0.0, bmEnvelope = 0.0, bmOutput = 0.0, bmToneState = 0.0;
+        double tmpStageIn = 0.0, tmpChebEnv = 0.0, tmpLagDb = 0.0; int tmpChebHold = 0; double tmpWh[4][2] {}; // TMP E03.1 Chebyshev pilot
         tubeamp::PowerStageTail bmTail; // OT + speaker reaction + even-order tail (TubeAmpCommon.h)
 
         // follower-drive conditioner state (notch + lowpass on the follower AC before it couples into

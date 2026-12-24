@@ -217,6 +217,15 @@ public:
                     for (int i = 0; i < len; ++i)
                         buf.setSample (ch, i, in[n0 + (size_t) i]);
                 amp.process (buf);
+                if constexpr (requires { Amp::Probe::toneStackOut; })
+                    if (std::getenv ("AMP_HARMMAP") != nullptr)
+                    {
+                        if (n0 == 0) toneTrace.clear();
+                        if constexpr (requires { amp.debugStageInput(); })
+                            toneTrace.push_back (reduced ? amp.debugStageInput() : amp.debugVoltage (Amp::Probe::toneStackOut));
+                        else
+                            toneTrace.push_back (amp.debugVoltage (Amp::Probe::toneStackOut));
+                    }
                 if constexpr (requires { amp.supplyCurrentPlates(); })
                     if (std::getenv ("AMP_DYNSUPPLY") != nullptr)
                     {
@@ -558,6 +567,96 @@ public:
         }
         // THD + even:odd on a coherent ~111 Hz tone at three drive levels.
         const double tone = 19.0 * sr / (double) nWin;
+        if constexpr (requires { Amp::Probe::toneStackOut; })
+            if (std::getenv ("AMP_HARMMAP") != nullptr)
+            {
+                if (std::getenv ("AMP_HPOST") != nullptr) // run with TWX_TMP_LINEAR=g: the reduced post-chain's response at k * tone
+                {
+                    for (int b : { 7, 9, 12, 15, 17, 19, 22, 26, 38, 57, 76, 95, 114, 133, 152, 171, 190, 209, 228, 247, 266, 285, 304, 323, 342, 361, 380, 399, 418, 437, 456, 475, 570, 855, 1140, 1710 })
+                    {
+                        const double k = b / 19.0;
+                        const auto in = sine (0.01, tone * k, 1.0, sr);
+                        const bool fullRef = std::getenv ("AMP_HPOST_FULL") != nullptr; // the full netlist's tone -> speaker response instead
+                        const auto y = renderMode<Amp> (in, sr, ! fullRef, nullptr);
+                        const int n = nWin;
+                        const size_t ox = toneTrace.size() - (size_t) n, oy = y.size() - (size_t) n;
+                        double xr = 0, xi = 0, yr = 0, yi = 0;
+                        for (int i = 0; i < n; ++i)
+                        {
+                            const double ph = 2.0 * juce::MathConstants<double>::pi * (double) b * i / n;
+                            xr += toneTrace[ox + (size_t) i] * std::cos (ph); xi += toneTrace[ox + (size_t) i] * std::sin (ph);
+                            yr += y[oy + (size_t) i] * std::cos (ph); yi += y[oy + (size_t) i] * std::sin (ph);
+                        }
+                        const double g = std::atof (std::getenv ("TWX_TMP_LINEAR"));
+                        const double xm2 = xr * xr + xi * xi;
+                        // H = Y / (g X)
+ logMessage ("HPOST " + juce::String (b) + " " + juce::String ((yr * xr + yi * xi) / (g * xm2), 6) + " " + juce::String ((yi * xr - yr * xi) / (g * xm2), 6));
+                    }
+                    return;
+                }
+                for (double lvl : { 0.005, 0.01, 0.02, 0.035, 0.05, 0.07, 0.1, 0.14, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0 })
+                {
+                    const auto in = sine (lvl, tone, 1.0, sr);
+                    for (bool red : { false, true })
+                    {
+                        const auto y = renderMode<Amp> (in, sr, red, nullptr);
+                        harmonicMapLine ((juce::String (red ? "red " : "full ") + juce::String (lvl, 3)).toRawUTF8(), toneTrace, y, 19, *this);
+                    }
+                }
+                return;
+            }
+        if (std::getenv ("AMP_FREQSAT") != nullptr) // TMP E03.1: output fundamental vs frequency, small and saturated
+        {
+            for (int b : { 9, 14, 19, 26, 34, 50, 69, 100, 138, 200, 276, 400, 552, 800, 1104 })
+            {
+                juce::String line = "FREQSAT bin " + juce::String (b);
+                for (double lvl : { 0.005, 0.05, 0.2, 0.6 })
+                {
+                    const auto in = sine (lvl, tone * b / 19.0, 1.0, sr);
+                    for (bool red : { false, true })
+                    {
+                        const auto y = renderMode<Amp> (in, sr, red, nullptr);
+                        const int n = nWin;
+                        const size_t oy = y.size() - (size_t) n;
+                        double yr = 0, yi = 0;
+                        for (int i = 0; i < n; ++i)
+                        {
+                            const double ph = 2.0 * juce::MathConstants<double>::pi * (double) b * i / n;
+                            yr += y[oy + (size_t) i] * std::cos (ph); yi += y[oy + (size_t) i] * std::sin (ph);
+                        }
+                        line << " " << juce::String (20.0 * std::log10 (std::sqrt (yr * yr + yi * yi) * 2.0 / n + 1e-12), 2);
+                    }
+                }
+                logMessage (line);
+            }
+            return;
+        }
+        if (std::getenv ("AMP_TWOTONE") != nullptr) // TMP E03.1: small treble probe riding on a loud bass tone
+        {
+            for (int pb : { 181, 577 })
+                for (double lvl : { 0.0, 0.02, 0.05, 0.2, 0.6 })
+                {
+                    auto in = sine (lvl, tone, 1.0, sr);
+                    const auto pr = sine (0.004, tone * pb / 19.0, 1.0, sr);
+                    for (size_t i = 0; i < in.size(); ++i) in[i] += pr[i];
+                    juce::String line = "TWOTONE bin " + juce::String (pb) + " bass " + juce::String (lvl, 2);
+                    for (bool red : { false, true })
+                    {
+                        const auto y = renderMode<Amp> (in, sr, red, nullptr);
+                        const int n = nWin;
+                        const size_t oy = y.size() - (size_t) n;
+                        double yr = 0, yi = 0;
+                        for (int i = 0; i < n; ++i)
+                        {
+                            const double ph = 2.0 * juce::MathConstants<double>::pi * (double) pb * i / n;
+                            yr += y[oy + (size_t) i] * std::cos (ph); yi += y[oy + (size_t) i] * std::sin (ph);
+                        }
+                        line += (red ? " red " : " full ") + juce::String (20.0 * std::log10 (std::sqrt (yr * yr + yi * yi) * 2.0 / n + 1e-12), 2);
+                    }
+                    logMessage (line);
+                }
+            return;
+        }
         for (double lvl : { 0.05, 0.2, 0.6 })
         {
             const auto in = sine (lvl, tone, 1.0, sr);
@@ -581,6 +680,41 @@ public:
     // E03.1 (AMP_DYNSUPPLY, dev only): per-sample preamp rail and supply draw of the last renderMode() call, for amps that
     // expose them (Trainwreck so far).
     static inline std::vector<double> supplyTrace[5];
+    static inline std::vector<double> toneTrace; // E03.1 AMP_HARMMAP: power-stage input (tone stack out) per sample
+
+    /** E03.1 (AMP_HARMMAP, dev only): the power stage's harmonic map. For a coherent tone at rising drive, the tone-stack
+        output's fundamental (amplitude A, phase phi) and the speaker's harmonics 1..9 as in-phase / quadrature parts
+        referred to k*phi -- what a Chebyshev waveshaper keyed by A has to reproduce. */
+    static void harmonicMapLine (const char* tag, const std::vector<double>& x, const std::vector<float>& yAll, int bin0, juce::UnitTest& t)
+    {
+        const int n = nWin;
+        if ((int) x.size() < n || (int) yAll.size() < n) return;
+        const size_t ox = x.size() - (size_t) n, oy = yAll.size() - (size_t) n;
+        auto dft = [n] (auto&& v, size_t o, int bin, double& re, double& im) {
+            re = im = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double ph = 2.0 * juce::MathConstants<double>::pi * (double) bin * (double) i / n;
+                re += (double) v[o + (size_t) i] * std::cos (ph);
+                im += (double) v[o + (size_t) i] * std::sin (ph);
+            }
+            re *= 2.0 / n; im *= 2.0 / n;
+        };
+        double xr, xi;
+        dft (x, ox, bin0, xr, xi);
+        const double a = std::hypot (xr, xi), phi = std::atan2 (xi, xr);
+        double xs = 0.0;
+        for (int k = 2; k <= 5; ++k) { double r, i2; dft (x, ox, k * bin0, r, i2); xs += r * r + i2 * i2; }
+        juce::String line = juce::String ("HMAP ") + tag + " A " + juce::String (a, 4) + " xthd " + juce::String (100.0 * std::sqrt (xs) / juce::jmax (1e-12, a), 2) + " |";
+        for (int k = 1; k <= 25; ++k)
+        {
+            double r, i2;
+            dft (yAll, oy, k * bin0, r, i2);
+            const double m = std::hypot (r, i2), ph = std::atan2 (i2, r) - k * phi;
+            line << " " << juce::String (m * std::cos (ph), 5) << "," << juce::String (m * std::sin (ph), 5);
+        }
+        t.logMessage (line);
+    }
 
     template <typename Amp>
     void dynamicsAmp (const char* ampName)
@@ -639,6 +773,15 @@ public:
                 trace[red][q] = supplyTrace[q];
         }
         const double tStrong = starts[1], tWeak2 = starts[2], tPause = starts[3], tWeak3 = starts[4];
+        if (std::getenv ("AMP_DYNDUMP") != nullptr) // TMP E03.1: onset envelopes, 10 ms windows
+            for (double t0 : { starts[1], starts[4] })
+                for (int red = 0; red < 2; ++red)
+                {
+                    juce::String l = "DUMP " + juce::String (t0, 2) + (red ? " red " : " full ");
+                    for (int k = (int) (t0 / 0.01) - 2; k < (int) (t0 / 0.01) + 20 && k < (int) env[red].size(); ++k)
+                        l << juce::String (env[red][(size_t) k], 1) << " ";
+                    logMessage (l);
+                }
         double rmsErr = 0.0;
         int nErr = 0;
         const double offset = at (env[1], 0.5, tStrong) - at (env[0], 0.5, tStrong); // align on the first weak note
@@ -712,6 +855,8 @@ public:
     void runTest() override
     {
         juce::ScopedNoDenormals noDenormals;
+        if (std::getenv ("AMP_NOCAB") != nullptr) // TMP E03.1: the reduced tails without their built-in cab voicing
+            tubeamp::cabVoicingEnabled.store (false);
         const bool sweep = std::getenv ("AMP_SWEEP") != nullptr;
         const bool dynSeq = std::getenv ("AMP_DYNAMICS_SEQ") != nullptr;
         const juce::String only = std::getenv ("AMP_ONLY") != nullptr ? std::getenv ("AMP_ONLY") : "";
