@@ -1,3 +1,4 @@
+#include "Effects/NodalCircuit.h"
 #include "Effects/RatStyleDistortionProcessor.h"
 #include "Effects/PotTaper.h"
 
@@ -85,6 +86,68 @@ public:
 
     void runTest() override
     {
+        beginTest ("LM308 slew: the op-amp macro's output moves no faster than 0.3 V/us, and only when overdriven");
+        {
+            // A unity follower stepped +-2 V: the plain macro's edge is gain-bandwidth limited (~0.7 V/us), the slewed one
+            // is input-pair-current limited at the datasheet 0.3 V/us.
+            for (double slew : { 0.0, 0.3 })
+            {
+                NodalCircuit c;
+                const auto in = c.addNode(), out = c.addNode();
+                const int src = c.addSource (in, 4.5);
+                c.addOpAmpMacro (in, out, out, { 3.0e5, 1.0e6, 100.0, 1.5, 7.5, 0.0, 0.0, slew });
+                c.addResistor (out, NodalCircuit::ground, 10.0e3);
+                c.setInitialGuess (out, 4.5);
+                expect (c.prepare (192000.0));
+                int fails = 0; double prev = 4.5, peak = 0.0;
+                for (int n = 0; n < 19200; ++n)
+                {
+                    c.setSource (src, 4.5 + 2.0 * (std::sin (2.0 * juce::MathConstants<double>::pi * 1000.0 * n / 192000.0) > 0 ? 1.0 : -1.0));
+                    fails += c.solveSample() ? 0 : 1;
+                    if (n > 1000) peak = juce::jmax (peak, std::abs (c.voltage (out) - prev) * 0.192);
+                    prev = c.voltage (out);
+                }
+                logMessage ("follower, slew " + juce::String (slew) + ": peak " + juce::String (peak, 3) + " V/us");
+                expectEquals (fails, 0);
+                if (slew > 0.0)
+                    expect (peak > 0.27 && peak < 0.31, "slewed edge " + juce::String (peak, 3) + " V/us");
+                else
+                    expect (peak > 0.5, "unslewed edge " + juce::String (peak, 3) + " V/us");
+            }
+
+            // In the pedal: a hot 3 kHz note at full Distortion drove the unslewed LM308 output to 0.78 V/us (2026-12-24). The
+            // compiled pipeline must agree with the netlist it is compiled from.
+            const double rate = 192000.0;
+            RatStyleDistortionProcessor p, q;
+            p.setPipelineEngine (false);
+            p.prepare (rate, 512, 1);
+            q.prepare (rate, 512, 1);
+            setKnobs (p, 1.0f, 0.5f, 0.5f);
+            setKnobs (q, 1.0f, 0.5f, 0.5f);
+            juce::AudioBuffer<float> bp (1, 1), bq (1, 1);
+            double prev = 4.5, peak = 0.0, e2 = 0.0, y2 = 0.0;
+            const long long n0 = (long long) (0.2 * rate), total = (long long) (0.3 * rate);
+            for (long long n = 0; n < total; ++n)
+            {
+                const float x = (float) std::sin (2.0 * juce::MathConstants<double>::pi * 3000.0 * (double) n / rate);
+                bp.setSample (0, 0, x); bq.setSample (0, 0, x);
+                p.process (bp); q.process (bq);
+                const double v = p.debugOpAmpOut();
+                if (n > n0)
+                {
+                    peak = juce::jmax (peak, std::abs (v - prev) * rate * 1.0e-6);
+                    const double y = bp.getSample (0, 0), e = y - bq.getSample (0, 0);
+                    e2 += e * e; y2 += y * y;
+                }
+                prev = v;
+            }
+            const double errDb = 10.0 * std::log10 ((e2 + 1e-30) / (y2 + 1e-30));
+            logMessage ("RAT 3 kHz, 1 V, Distortion max: op-amp peak " + juce::String (peak, 3) + " V/us, pipeline vs netlist " + juce::String (errDb, 1) + " dB");
+            expect (peak < 0.31, "op-amp edge " + juce::String (peak, 3) + " V/us");
+            expect (errDb < -25.0, "pipeline vs netlist " + juce::String (errDb, 1) + " dB");
+            expectEquals (p.getSolveFailureRate(), 0.0);
+        }
+
         beginTest ("DC operating point converges: op-amp output at the 4.5 V bias, diode node at 0 V");
         {
             RatStyleDistortionProcessor p;

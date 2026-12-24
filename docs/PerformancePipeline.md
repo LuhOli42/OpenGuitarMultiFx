@@ -315,3 +315,18 @@ Bench: `BJT_BENCH=1 OpenGuitarMultiFx_Tests BjtPortBudgetBench` (`BJT_STEPS`, `B
 - **Decision: neither pedal switches engine** (Tone Bender timbre over the 1.2 dB bound; HM-2 no faster). The budget
   ships because it is strictly better for any future transistorFull user. No pedal in the app uses the pipeline with
   transistorFull, so nothing in the app's sound or CPU changes.
+
+## Op-amp slew in the compiler (2026-12-24, E03 RAT card)
+`NodalCircuit::addOpAmpMacro` can model slew (`OpAmpMacro::slewVoltsPerUs`, on for the RAT family's LM308 / OP07): the netlist
+clamps the input pair's differential voltage at SR / (2 pi GBW) with two diodes before the open-loop gain. Compiled literally,
+those are two Gauss-Seidel ports inside a 3e5 loop gain: they diverged on 3 V bursts at every sweep count (2, 4, 8) and every
+`railsFirst` / `integratorClamp` combination. The compiler instead drops the two diodes and adds one `Kind::slew` port across the
+integrator's 1M (`Net::addSlewPort`), carrying `Imax tanh(v / (Imax R)) - v / R`: with the resistor still in the linear network,
+resistor + port pass the pair's saturating tail current, the port equation stays monotone (correction slope in [-1/R, 0]), and
+inside |v| < 2 % of the limit the port is skipped (the op-amp is not slewing on most samples).
+* Equivalence (RAT, RAT 2, Turbo at 96 kHz, the lowest rate the registry runs them at): level <= 0.01 dB, band <= 0.65 dB,
+  envelope <= 0.84 dB, robust, speed-up x1.55-1.63 over the netlist (x2.0 without slew).
+* At a bare 48 kHz (~6 V of slew per sample) the slew port still loses its footing on 3 V bursts: `RatStyleDistortionProcessor`
+  compiles only at >= 88.2 kHz and a 1x instance runs the netlist.
+* Cost (EffectCostBench, stereo, 48 kHz host, default quality): RAT 3.1 -> 5.1 %, RAT 2 3.3 -> 4.5 %, Turbo 3.0 -> 4.5 % of a core.
+

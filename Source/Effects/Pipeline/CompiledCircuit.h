@@ -162,6 +162,22 @@ public:
         // NodalCircuit::addOpAmpMacroLite, verified there against the two-diode macro): one port per op-amp, not three
         // fighting over the same loop.
         std::vector<bool> used (d.diodes.size(), false);
+        // An op-amp macro's slew limit: the netlist clamps the input pair's differential voltage with two diodes, which
+        // here would be two Gauss-Seidel ports inside the op-amp's 3e5 loop gain (measured: diverges on 3 V bursts at
+        // any sweep count). The same physics as one port across the integrator's resistor, outside the gain: a
+        // correction that bends the resistor's current into the pair's saturating tail current (Net::addSlewPort).
+        for (const auto& sl : d.slews)
+        {
+            used[(size_t) sl.firstDiode] = used[(size_t) sl.firstDiode + 1] = true;
+            const double bias = dc[(size_t) sl.amp] - dc[(size_t) sl.px], vLim = sl.maxCurrent * sl.ohms;
+            auto corr = [sl, vLim] (double v) { return sl.maxCurrent * std::tanh (v / vLim) - v / sl.ohms; };
+            auto curve = std::make_unique<DeviceCurve>();
+            curve->build (-4.0 * vLim - bias, 4.0 * vLim - bias,
+                          [corr, bias] (double v) { return corr (bias + v) - corr (bias); },
+                          [sl, vLim, bias] (double v) { const double t = std::tanh ((bias + v) / vLim); return sl.maxCurrent / vLim * (1.0 - t * t) - 1.0 / sl.ohms; });
+            net->addSlewPort (m (sl.amp), m (sl.px), curve.get(), 0.02 * vLim); // 2.7e-6 of the tail current at the window's edge
+            curves.push_back (std::move (curve));
+        }
         for (size_t k = 0; k < d.opRows.size(); ++k)
         {
             if ((rowOf[k] >= 0 && ! onIntegrator[k]) || ! railed[k]) continue;

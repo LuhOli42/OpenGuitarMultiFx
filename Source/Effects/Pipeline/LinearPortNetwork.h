@@ -332,6 +332,17 @@ public:
         return addPort ({ oa, ob, Kind::transfer, 0.0, 1.0, 0.0, 0.0, ca, cb, curve });
     }
 
+    /** Op-amp slew rate as a correction across the integrator's own resistor (which stays in the linear network): the
+        port carries i(v) - v/R, so resistor + port together pass the saturating current of an input pair that runs out
+        of tail current (NodalCircuit::addOpAmpMacro, slewVoltsPerUs). The correction's slope is in [-1/R, 0], so with the
+        resistor in the network the port equation stays monotone. `curve` must outlive the network. Inside
+        |v| < `linearWindow` the correction is taken as zero (the pair is linear there: a cubic error of window^3 / 3
+        of the tail current) and the port costs nothing -- most samples, the op-amp is not slewing. */
+    int addSlewPort (Node a, Node b, const DeviceCurve* curve, double linearWindow)
+    {
+        return addPort ({ a, b, Kind::slew, 0.0, 1.0, linearWindow, 0.0, a, b, nullptr, curve });
+    }
+
     /** Soft swing limit between a and b: no current inside (-vNeg, vPos), exponential beyond, like a transistor running
         into cutoff / saturation. */
     int addClamp (Node a, Node b, double vPos, double vNeg, double is, double knee, const DeviceCurve* expTable = nullptr)
@@ -456,7 +467,7 @@ public:
     double portVoltageCurrent (int port) const noexcept { return portCurrent[(size_t) port]; }
 
 private:
-    enum class Kind { diodePair, clamp, transfer, diode, composite, bjtBase, bjtCollector, triodeGrid, triodePlate };
+    enum class Kind { diodePair, clamp, transfer, diode, composite, bjtBase, bjtCollector, triodeGrid, triodePlate, slew };
     struct Port { Node a, b; Kind kind; double is, nv, vPos, vNeg; Node ca = -1, cb = -1; const TransferCurve* curve = nullptr; const DeviceCurve* device = nullptr;
                   const CompositeDiode* comp = nullptr; const BjtDevice* bjt = nullptr; const TriodeDevice* tri = nullptr; };
     struct Resistor { Node a, b; double ohms; double gApplied = 0.0; }; // gApplied: the conductance `inv` holds
@@ -494,6 +505,7 @@ private:
     {
         if (p.kind == Kind::transfer) { double d = 0.0, ds = 0.0; p.curve->eval (vk, d, ds); return d; }
         if (p.kind == Kind::composite) { double i = 0.0, di = 0.0; p.comp->table.eval (vk, i, di); return i; }
+        if (p.kind == Kind::slew) { double i = 0.0, di = 0.0; p.device->eval (vk, i, di); return i; }
         if (p.kind == Kind::bjtBase || p.kind == Kind::bjtCollector || p.kind == Kind::triodeGrid || p.kind == Kind::triodePlate)
             return 0.0; // solved jointly, see solveBjt / solveTriode
         if (p.kind == Kind::diode)
@@ -509,6 +521,7 @@ private:
     }
     static double slope (const Port& p, double vk) noexcept
     {
+        if (p.kind == Kind::slew) { double i = 0.0, di = 0.0; p.device->eval (vk, i, di); return di; }
         if (p.kind == Kind::diodePair)
             return 2.0 * p.is / p.nv * std::cosh (juce::jlimit (-80.0, 80.0, vk / p.nv));
         if (vk > p.vPos) return p.is / p.nv * expLinSlope ((vk - p.vPos) / p.nv);
@@ -630,6 +643,27 @@ private:
         little between samples), and the step count is fixed: constant cost, no failure path. `vLast` is updated. */
     static double solvePort (const Port& d, double p, double z, double& vLast) noexcept
     {
+        if (d.kind == Kind::slew)
+        {
+            // f(v) = v + z i(v) - p is increasing (1 + z di > 0, see addSlewPort) but nearly flat-sloped once the pair
+            // saturates: Newton from the warm start, kept inside a bracket that every evaluation tightens.
+            if (std::abs (p) < d.vPos) { vLast = p; return 0.0; }
+            double lo = -1.0e300, hi = 1.0e300, vk = vLast, i = 0.0, di = 0.0;
+            for (int it = 0; it < 12; ++it)
+            {
+                d.device->eval (vk, i, di);
+                const double f = vk + z * i - p;
+                if (f > 0.0) hi = juce::jmin (hi, vk); else lo = juce::jmax (lo, vk);
+                if (std::abs (f) < 1.0e-6 * (1.0 + std::abs (vk))) break;
+                double next = vk - f / juce::jmax (1.0e-6, 1.0 + z * di);
+                if (! (next > lo && next < hi))
+                    next = (lo > -1.0e299 && hi < 1.0e299) ? 0.5 * (lo + hi) : (f > 0.0 ? vk - 2.0 * std::abs (f) : vk + 2.0 * std::abs (f));
+                vk = next;
+            }
+            d.device->eval (vk, i, di);
+            vLast = vk;
+            return i;
+        }
         if (d.kind == Kind::transfer)
         {
             double vk = vLast, dl = 0.0, ds = 0.0;

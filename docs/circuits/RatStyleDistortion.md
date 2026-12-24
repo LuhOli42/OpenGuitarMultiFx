@@ -27,7 +27,9 @@ engineered from originals ... possible errors".
    bias), 1 uF, 10K, the Volume pot (100K log).
 
 ## Model
-* LM308: open-loop gain 3e5, GBW 1 MHz (30 pF), 100 ohm output, swing 1.5-7.5 V (`addOpAmpMacro` with its windup clamp).
+* LM308: open-loop gain 3e5, GBW 1 MHz (30 pF), 100 ohm output, swing 1.5-7.5 V, **slew 0.3 V/us** (`addOpAmpMacro` with its windup
+  clamp and `slewVoltsPerUs`: the input pair's differential voltage is clamped at SR / (2 pi GBW) = 48 mV, so the integrator charges
+  at no more than SR x C -- the real mechanism, inside the gain loop, before the 1K and the diodes).
 * 1N914-class silicon diodes: the project's 1N4148 model. Pots: Distortion 150K x knob^2 (audio taper: more resistance = more
   gain), Filter 100K x knob^2 (more resistance = darker), Volume knob^2.
 * The bias divider (100K/100K + 1 uF) is an ideal 4.5 V; the 47 ohm / 100 uF supply filter and the 1N4001 are not modelled (ideal 9 V).
@@ -44,12 +46,14 @@ engineered from originals ... possible errors".
   hot sine; stereo.
 * Unity level: registry trim -3.05 dB.
 
-## Not modelled -- the gap that matters here
-* **The LM308's slew rate (0.3 V/us)** and its input pair's limiting. A hard-driven RAT's op-amp output is a slew-limited
-  trapezoid, not a fast edge; the linear-bandwidth macro lets the edges go as fast as the gain-bandwidth product allows,
-  which is faster than the real part when the differential input is large. The result is a somewhat brighter, buzzier top
-  end than the real pedal at high Distortion. Fixing it needs an input-pair-limited transconductor in the macro (a new
-  solver device); until then this is documented as an approximation. **Listen at high Distortion first.**
+## Not modelled / history
+* **Slew (modelled since 2026-12-24).** Measured on the netlist without it: the LM308's output reached 0.78 V/us on a 1 V, 3 kHz input
+  at any Distortion above ~0.3 (0.43-0.50 V/us at 1 kHz), up to 2.6x the real part. Until then the 0.3 V/us was a `SlewRateLimitEffect`
+  on the pedal's OUTPUT, after the diodes, follower and Volume, where the signal is a few hundred mV and the limit almost never bound;
+  that wrapper is gone for the three RATs (no double limiting). Test: "LM308 slew" in `RatStyleDistortionProcessorTests`. The
+  compiled pipeline carries it as one slew port (docs/PerformancePipeline.md, "Op-amp slew in the compiler"); it compiles only
+  at >= 88.2 kHz (the registry runs the RATs oversampled 2x at least). Cost: ~3 % -> ~4.5-5 % of a core.
+* Revision: the user chose Rev P (150K Distortion, 360 ohm, 1K6) on 2026-12-24 over the 100K / 1K5 of the other sources.
 * The input JFET buffer of the older version, the 2N5458's real gain (~0.95) and distortion, the LED bypass circuit.
 
 ## Versions: RAT 2 and Turbo RAT (added 2026-09-26)
@@ -81,7 +85,7 @@ all four agree on the shared values (22 nF, 1K, 1 nF, 100 pF, 30 pF, 4.7 uF, 2.2
 * **Turbo, "220K".** The Tagboard note turns a RAT 2 into a Turbo by "swapping the 2M2 resistor for 220K"; the BOM keeps 2M2 in both. The
   input resistor only sets the input-cap high-pass (3.3 Hz with 2M2, 33 Hz with 220K) and the source impedance the pickup sees; neither
   is audible here (the input is an ideal source), so the BOM's 2M2 stands. Recorded so a listening difference is not chased there.
-* Not modelled, as for the original: the LM308/OP07's 0.3 V/us slew rate, the JFET follower's real gain and distortion (an ideal follower,
+* Not modelled, as for the original: the JFET follower's real gain and distortion (an ideal follower,
   drop -2.6 V), the supply filter and reverse-polarity diode (ideal 9 V), R14 (10K across the Volume pot on the RAT 2 / Turbo) is
   already the 10K to ground the model has after the coupling capacitor.
 
