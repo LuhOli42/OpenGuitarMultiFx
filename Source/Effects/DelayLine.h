@@ -78,6 +78,66 @@ struct FractionalDelayLine
     }
 };
 
+/** Fixed, non-feedback delay used to align algorithmic paths. The delay and
+    storage are established in prepare(); processInPlace() only touches the
+    preallocated ring. Linear interpolation handles fractional samples while
+    preserving the exact zero-delay fast path. */
+struct CompensationDelay
+{
+    void prepare (int numChannels, double samples)
+    {
+        delay = std::max (0.0, samples);
+        whole = (int) delay;
+        fraction = (float) (delay - (double) whole);
+        if (delay < 1.0e-6)
+        {
+            ring.setSize (0, 0);
+            return;
+        }
+        ring.setSize (std::max (1, numChannels), whole + 2, false, true, true);
+        clear();
+    }
+
+    void clear() noexcept
+    {
+        ring.clear();
+        writePos = 0;
+    }
+
+    bool active() const noexcept { return delay >= 1.0e-6; }
+    double getDelaySamples() const noexcept { return delay; }
+
+    void processInPlace (juce::AudioBuffer<float>& audio, int numSamples) noexcept
+    {
+        if (! active())
+            return;
+        const int channels = std::min (audio.getNumChannels(), ring.getNumChannels());
+        const int length = ring.getNumSamples();
+        for (int i = 0; i < numSamples; ++i)
+        {
+            int current = writePos - whole;
+            if (current < 0)
+                current += length;
+            const int previous = current == 0 ? length - 1 : current - 1;
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                auto* line = ring.getWritePointer (ch);
+                auto* data = audio.getWritePointer (ch);
+                line[writePos] = data[i];
+                data[i] = line[current] * (1.0f - fraction) + line[previous] * fraction;
+            }
+            if (++writePos >= length)
+                writePos = 0;
+        }
+    }
+
+private:
+    juce::AudioBuffer<float> ring;
+    double delay = 0.0;
+    int whole = 0, writePos = 0;
+    float fraction = 0.0f;
+};
+
 /**
     Damped feedback comb, the Freeverb-style primitive behind the
     Hall/Room/Gated/Shimmer reverb tanks. The three-argument overload is

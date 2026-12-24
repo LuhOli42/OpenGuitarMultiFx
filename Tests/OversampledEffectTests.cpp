@@ -164,6 +164,16 @@ public:
 
     void runTest() override
     {
+        beginTest ("oversampling latency reaches the graph through pedal wrappers");
+        {
+            auto oversampled = std::make_unique<OversampledEffect> (std::make_unique<HardClipper>(), 2);
+            auto* oversampler = oversampled.get();
+            OutputTrimEffect pedal (std::make_unique<PickupLoadEffect> (std::move (oversampled), 500.0e3), 0.0f);
+            pedal.prepareIfNeeded (sr, 128, 1);
+            expectGreaterThan (oversampler->algorithmicLatencySamples(), 0.0);
+            expectWithinAbsoluteError (pedal.algorithmicLatencySamples(), oversampler->algorithmicLatencySamples(), 1.0e-6);
+        }
+
         beginTest ("the inner processor is prepared at the oversampled rate and sees the longer blocks");
         {
             auto* clipper = new HardClipper();

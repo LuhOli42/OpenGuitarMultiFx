@@ -254,6 +254,30 @@ public:
             const double ip = (450.0 - c.voltage (plate)) / 1.0e3;
             expect (ip > 10.0e-3 && ip < 60.0e-3, "plate current " + juce::String (ip * 1e3) + " mA");
         }
+
+        beginTest ("deadline mode bounds the whole sample, including nonlinear retries");
+        {
+            NodalCircuit c;
+            const auto vcc = c.addNode(), plate = c.addNode(), grid = c.addNode(), cath = c.addNode(), input = c.addNode();
+            c.addSource (vcc, 250.0);
+            const int source = c.addSource (input, 0.0);
+            c.addResistor (vcc, plate, 100.0e3);
+            c.addResistor (cath, NodalCircuit::ground, 1.5e3);
+            c.addCapacitor (cath, NodalCircuit::ground, 25.0e-6);
+            c.addCapacitor (input, grid, 22.0e-9);
+            c.addResistor (grid, NodalCircuit::ground, 1.0e6);
+            c.addTriode (plate, grid, cath);
+            expect (c.prepare (sr));
+            c.setDeadlineMode (2);
+            for (int i = 0; i < 2048; ++i)
+            {
+                c.setSource (source, (i & 1) == 0 ? 5.0 : -5.0);
+                c.solveSample();
+                expect (std::isfinite (c.voltage (plate)));
+            }
+            expect (c.getWorstSampleIterations() <= 32);
+            expectEquals (c.getBranchRestartAttempts(), 0LL);
+        }
     }
 };
 

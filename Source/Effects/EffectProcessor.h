@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DelayLine.h"
+
 #include "TempoSync.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -56,6 +58,7 @@ public:
 
         prepare (sampleRate, maxBlockSize, numChannels);
         bypassDry.setSize (numChannels, maxBlockSize, false, true, true);
+        bypassDelay.prepare (numChannels, algorithmicLatencySamples());
         isPrepared = true;
         preparedRate = sampleRate;
         preparedBlockSize = maxBlockSize;
@@ -63,6 +66,12 @@ public:
         return true;
     }
     virtual void process (juce::AudioBuffer<float>& buffer) = 0;
+
+    /** Fixed processing latency at the prepared base rate, excluding musical
+        delay/reverb time. Wrappers forward this so the graph can align lanes. */
+    virtual double algorithmicLatencySamples() const noexcept { return 0.0; }
+
+    void resetBypassLatency() noexcept { bypassDelay.clear(); }
 
     /** What SignalGraph calls instead of process(): process() plus the bypass switch. Audio thread only.
 
@@ -81,13 +90,21 @@ public:
         if (wetAmount < 0.0f) // first block ever heard
             wetAmount = target;
 
+        const bool fits = numChannels <= bypassDry.getNumChannels() && numSamples <= bypassDry.getNumSamples();
+        const bool delayedDry = fits && bypassDelay.active();
+        if (delayedDry)
+        {
+            for (int ch = 0; ch < numChannels; ++ch)
+                bypassDry.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+            bypassDelay.processInPlace (bypassDry, numSamples);
+        }
+
         if (wetAmount == target && target == 1.0f)
         {
             process (buffer);
             return;
         }
 
-        const bool fits = numChannels <= bypassDry.getNumChannels() && numSamples <= bypassDry.getNumSamples();
         if (! fits) // never prepared at this size -- fall back to the old hard switch rather than allocate here
         {
             wetAmount = target;
@@ -99,10 +116,16 @@ public:
         if (wetAmount == target) // fully bypassed
         {
             if (! (hasTrails() && tailRunning))
+            {
+                if (delayedDry)
+                    for (int ch = 0; ch < numChannels; ++ch)
+                        buffer.copyFrom (ch, 0, bypassDry, ch, 0, numSamples);
                 return;
+            }
 
-            for (int ch = 0; ch < numChannels; ++ch)
-                bypassDry.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+            if (! delayedDry)
+                for (int ch = 0; ch < numChannels; ++ch)
+                    bypassDry.copyFrom (ch, 0, buffer, ch, 0, numSamples);
             buffer.clear();
             process (buffer);
 
@@ -131,8 +154,9 @@ public:
             return step > 0.0f ? juce::jmin (g, target) : juce::jmax (g, target);
         };
 
-        for (int ch = 0; ch < numChannels; ++ch)
-            bypassDry.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+        if (! delayedDry)
+            for (int ch = 0; ch < numChannels; ++ch)
+                bypassDry.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
         if (hasTrails())
         {
@@ -564,6 +588,7 @@ private:
 
     // Audio-thread state of processWithBypass(). wetAmount < 0 = not heard yet.
     juce::AudioBuffer<float> bypassDry; // sized in prepareIfNeeded(), never on the audio thread
+    CompensationDelay bypassDelay;
     float wetAmount = -1.0f;
     bool tailRunning = false;
     int silentSamples = 0;

@@ -22,9 +22,9 @@ namespace openguitarmultifx
     inner processor is simply prepared at the higher rate and sees blocks of
     N times the length. Parameters, state, name, icon and colour all forward.
 
-    Latency: the IIR half-band filters are minimum-phase with a latency of
-    a couple of samples at the base rate (not reported to the engine, which has
-    no latency compensation today); they trade linear phase for that.
+    The IIR half-band filters are minimum-phase. Their measured latency is
+    reported to SignalGraph for path alignment; a pure delay cannot undo
+    their frequency-dependent phase response.
 */
 class OversampledEffect : public EffectProcessor
 {
@@ -92,6 +92,10 @@ public:
 
     /** Extra samples of delay the up/down filters add at the base rate. */
     float getLatencyInSamples() const { return oversampler != nullptr ? oversampler->getLatencyInSamples() : 0.0f; }
+    double algorithmicLatencySamples() const noexcept override
+    {
+        return (double) getLatencyInSamples() + inner->algorithmicLatencySamples() / (double) (1 << order);
+    }
 
     EffectProcessor& getInner() noexcept { return *inner; }
 
