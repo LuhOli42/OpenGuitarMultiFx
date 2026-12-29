@@ -147,6 +147,7 @@ Block removed → moved into `graveyard` (NOT destroyed) until the old SignalGra
 - The parameter drawer's height used to be computed to exactly match the knob grid's height with zero slack — fragile by construction, produced an unwanted scrollbar for typical (1-row) processors until `getPreferredContentHeight()` added a fixed margin (commit `cd04417`). Don't reintroduce zero-slack height math here.
 - The main window and the TONE3000 dialog both had a real close-button bug (not user error): native/Wayland title bar forwarded through distrobox made the close button too easy to hit (main window) and apparently unclickable (TONE3000 dialog). Fixed by using JUCE-drawn window decorations instead of native ones on both — don't switch either back to native decorations without re-testing under the same Wayland/distrobox setup.
 - `juce::FileChooser` still exists as one "Import from device" affordance — it is not a pattern to extend elsewhere; it won't exist on the final device at all (gear only ever arrives via TONE3000 search or a future companion app). See root AGENTS.md.
+- Anything that runs an effect's `prepare()` off the message thread needs an explicit stack size: circuit models use up to ~900 KB of stack there, and a secondary thread gets 512 KB on macOS / 1 MB on Windows (Linux: 8 MB, so it never shows on the dev PC). Adding a JCM800 from the browser crashed the DAW this way; use `EffectBuildPool` (`EffectBuildPool.h`), guarded by `Tests/EffectBuildStackTests.cpp`.
 
 ## Boundaries
 

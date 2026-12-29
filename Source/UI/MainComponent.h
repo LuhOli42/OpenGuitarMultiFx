@@ -2,6 +2,7 @@
 
 #include "ChainContainer.h"
 #include "EffectBlockComponent.h"
+#include "EffectBuildPool.h"
 #include "FooterBar.h"
 #include "RowEndpointBlock.h"
 #include "OverlayHost.h"
@@ -355,7 +356,7 @@ private:
 
     EffectRegistry registry;
     EffectProbeStore probeStore; // before addEffectPool: the pool is joined first
-    juce::ThreadPool addEffectPool { 1 }; // declared after `registry`: joined first on destruction
+    EffectBuildPool addEffectPool; // declared after `registry`: joined first on destruction
     AudioEngine audioEngine;
     Tone3000Manager tone3000;
 

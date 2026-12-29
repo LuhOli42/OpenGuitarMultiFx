@@ -11,6 +11,7 @@ target_sources(OpenGuitarMultiFx_Tests PRIVATE
   BleMidiParserTests.cpp
   SignalGraphBench.cpp
   EffectRegistryCategoryTests.cpp
+  EffectBuildStackTests.cpp
   GuitarPedalSTM32ProcessorTests.cpp
   BypassCrossfadeTests.cpp
   ParamSmoothingTests.cpp
